@@ -67,6 +67,11 @@
     margin: 1rem 1.25rem 0;
 }
 
+.local-fredkicommander .fka-hostinghint {
+    margin-top: 0.4rem;
+    font-size: 0.875rem;
+}
+
 .local-fredkicommander .fka-avatar {
     flex: 0 0 auto;
     width: 2rem;

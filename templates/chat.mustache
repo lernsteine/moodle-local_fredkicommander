@@ -46,6 +46,10 @@
             <div class="alert alert-warning fka-alert">
                 {{#str}}notconfigured, local_fredkicommander{{/str}}
                 {{#settingsurl}} <a href="{{settingsurl}}" target="_top">{{#str}}settings, local_fredkicommander{{/str}}</a>{{/settingsurl}}
+                <div class="fka-hostinghint">
+                    {{#str}}hostinghint, local_fredkicommander{{/str}}
+                    <a href="https://fredki.com" target="_blank" rel="noopener">fredki.com</a>
+                </div>
             </div>
         {{/configured}}
         <div class="fka-messages" data-region="messages" aria-live="polite">

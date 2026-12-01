@@ -70,6 +70,7 @@ $string['formatnotfound'] = 'Course format "{$a}" is not installed.';
 $string['fredki'] = 'FredKI®';
 $string['fredkicommander:use'] = 'Use FredKI® Commander (changes are still limited to the user\'s own rights)';
 $string['fredkicommander:viewlog'] = 'View and revert all FredKI® Commander changes';
+$string['hostinghint'] = 'No AI system yet? FredKI® is open source on GitHub (github.com/lernsteine/FredKI). Or let LERNSTEINE® host FredKI® for you, ready to use with FredKI® Commander:';
 $string['instruction'] = 'Your instruction';
 $string['introcourse'] = 'What should I set up in the course "{$a}"?';
 $string['introsite'] = 'What should I set up in Moodle for you?';

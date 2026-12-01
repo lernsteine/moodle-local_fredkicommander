@@ -5,7 +5,9 @@ Configure Moodle by instruction. Type what you want, for example "Force users to
 FredKI® agent works out the steps. Moodle carries them out with **your own rights**, logs every
 change and lets you undo it with one click.
 
-Requires Moodle 4.5 or later.
+Requires Moodle 4.5 or later and an AI endpoint: your own FredKI® installation (open source,
+https://github.com/lernsteine/FredKI) or FredKI® hosting by LERNSTEINE® (https://fredki.com).
+Any other OpenAI compatible chat completions endpoint works as well.
 
 ## Features
 
