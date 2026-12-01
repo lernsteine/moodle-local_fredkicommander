@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['agenterror'] = 'FredKI® could not be reached or sent an invalid answer: {$a}';
+$string['agenttimeout'] = 'FredKI® took too long to answer or could not be reached. Please try again, or ask for a smaller step.';
 $string['apikey'] = 'API key';
 $string['apikey_desc'] = 'Sent as "Authorization: Bearer …".';
 $string['autoexecute'] = 'Carry out changes immediately';
@@ -134,7 +135,6 @@ $string['stepfailed'] = 'Not carried out:';
 $string['stopped'] = 'Stopped after an error. The steps before it were carried out.';
 $string['thinking'] = 'FredKI® is thinking …';
 $string['timeout'] = 'Timeout (seconds)';
-$string['timeout'] = 'FredKI® took too long to answer or could not be reached. Please try again, or ask for a smaller step.';
 $string['timeout_desc'] = 'How long to wait for one answer of FredKI®.';
 $string['tool_add_activity'] = 'Add {$a->type} "{$a->name}" to "{$a->section}" in "{$a->course}"';
 $string['tool_add_block'] = 'Add block "{$a->block}" to "{$a->course}"';

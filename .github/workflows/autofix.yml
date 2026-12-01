@@ -50,14 +50,19 @@ jobs:
         run: moodle-plugin-ci phpcbf || true
 
       - name: Build JavaScript with Moodle grunt
-        run: moodle-plugin-ci grunt || true
+        run: |
+          source $NVM_DIR/nvm.sh
+          cd moodle
+          nvm use
+          npx grunt amd --root=local/fredkicommander --force
+          ls -la local/fredkicommander/amd/build
 
       - name: Show remaining code style problems
         run: moodle-plugin-ci phpcs --max-warnings 0 || true
 
       - name: Copy results back and commit
         run: |
-          rsync -a --exclude='.git' --exclude='.github' moodle/local/fredkicommander/ plugin/
+          rsync -a --exclude='.git' --exclude='.github' --exclude='phpunit.xml' moodle/local/fredkicommander/ plugin/
           cd plugin
           git status --short
           if [ -n "$(git status --porcelain)" ]; then

@@ -25,7 +25,7 @@ import Ajax from "core/ajax";
 import Notification from "core/notification";
 import {getStrings} from "core/str";
 
-const KEYS = ['timeout', 'thinking', 'planheading', 'execute', 'discard', 'undo', 'discarded', 'lookedup', 'executing',
+const KEYS = ['agenttimeout', 'thinking', 'planheading', 'execute', 'discard', 'undo', 'discarded', 'lookedup', 'executing',
     'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped'];
 const S = {};
 
@@ -270,7 +270,7 @@ export const init = async(config) => {
             })
             .catch((error) => {
                 thinking.remove();
-                addMessage('assistant', (error && (error.message || error.error)) || S.timeout);
+                addMessage('assistant', (error && (error.message || error.error)) || S.agenttimeout);
             })
             .finally(() => {
                 setBusy(false);
