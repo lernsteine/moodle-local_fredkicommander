@@ -73,9 +73,18 @@ class agent {
 
         $maxrounds = max(1, min(10, (int)get_config('local_fredkicommander', 'maxrounds') ?: 4));
         $reads = [];
+        $retried = false;
         for ($round = 0; $round <= $maxrounds; $round++) {
             $raw = $this->call($messages);
             $answer = $this->parse($raw);
+            // Empty or unusable answer (e.g. only "<div></div>"): ask once more.
+            if (!$answer['valid'] && self::plain($answer['reply']) === '' && !$retried) {
+                $retried = true;
+                $messages[] = ['role' => 'assistant', 'content' => $raw];
+                $messages[] = ['role' => 'user', 'content' => 'Your answer was empty. Answer the instruction again ' .
+                    'with exactly one JSON object as described, without HTML.'];
+                continue;
+            }
             if (empty($answer['read']) || $round == $maxrounds) {
                 break;
             }
@@ -102,7 +111,7 @@ class agent {
         }
 
         [$steps, $plan] = $this->prepare_plan($answer['plan'] ?? []);
-        $reply = trim((string)($answer['reply'] ?? ''));
+        $reply = self::plain((string)($answer['reply'] ?? ''));
         if ($reply === '' && !$steps) {
             $reply = get_string('emptyreply', 'local_fredkicommander');
         }
@@ -327,6 +336,17 @@ TXT;
     }
 
     /**
+     * Text without HTML for the chat.
+     *
+     * @param string $text
+     * @return string
+     */
+    public static function plain(string $text): string {
+        $text = preg_replace('~<br\s*/?>|</p>|</div>~i', "\n", $text);
+        return trim(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    }
+
+    /**
      * Extracts the JSON object from the answer.
      *
      * @param string $raw
@@ -352,10 +372,11 @@ TXT;
                     'reply' => is_string($data['reply'] ?? null) ? $data['reply'] : '',
                     'read' => is_array($data['read'] ?? null) ? $data['read'] : [],
                     'plan' => is_array($data['plan'] ?? null) ? $data['plan'] : [],
+                    'valid' => true,
                 ];
             }
         }
         // No JSON: treat the whole text as reply, nothing is executed.
-        return ['reply' => $text, 'read' => [], 'plan' => []];
+        return ['reply' => $text, 'read' => [], 'plan' => [], 'valid' => false];
     }
 }

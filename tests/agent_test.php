@@ -51,6 +51,16 @@ final class agent_test extends \basic_testcase {
     }
 
     /**
+     * Empty HTML from the endpoint counts as an empty answer.
+     */
+    public function test_parse_empty_html(): void {
+        $answer = agent::parse('<div></div>');
+        $this->assertFalse($answer['valid']);
+        $this->assertSame('', agent::plain($answer['reply']));
+        $this->assertSame("Hello\nWorld", agent::plain('<p>Hello</p>World'));
+    }
+
+    /**
      * Text without JSON becomes the reply and nothing is executed.
      */
     public function test_parse_text_only(): void {
