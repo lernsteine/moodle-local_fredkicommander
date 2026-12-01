@@ -49,7 +49,8 @@ if ($hassiteconfig) {
     $settings = new admin_settingpage('local_fredkicommander', get_string('settings', 'local_fredkicommander'));
 
     $hostinglink = html_writer::link('https://fredki.com', 'fredki.com', ['target' => '_blank', 'rel' => 'noopener']);
-    $hostinghint = html_writer::div(get_string('hostinghint', 'local_fredkicommander') . ' ' . $hostinglink, 'alert alert-info mt-2');
+    $hostinghint = get_string('hostinghint', 'local_fredkicommander') . ' ' . $hostinglink;
+    $hostinghint = html_writer::div($hostinghint, 'alert alert-info mt-2');
     $settings->add(new admin_setting_heading(
         'local_fredkicommander/connection',
         get_string('connection', 'local_fredkicommander'),
