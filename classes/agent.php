@@ -334,7 +334,8 @@ TXT;
         // Remove a reasoning block some models add.
         $text = trim(preg_replace('~<think>.*?</think>~s', '', $raw));
         $candidates = [$text];
-        if (preg_match('~```(?:json)?\s*(\{.*\})\s*```~s', $text, $m)) {
+        $fence = str_repeat(chr(96), 3);
+        if (preg_match('~' . $fence . '(?:json)?\s*(\{.*\})\s*' . $fence . '~s', $text, $m)) {
             $candidates[] = $m[1];
         }
         $start = strpos($text, '{');

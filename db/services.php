@@ -33,7 +33,7 @@ $functions = [
         'loginrequired' => true,
     ],
     'local_fredkicommander_execute' => [
-        'classname' => \local_fredkicommander\external\execute::class,
+        'classname' => \local_fredkicommander\external\execute_plan::class,
         'description' => 'Execute a confirmed plan of changes.',
         'type' => 'write',
         'ajax' => true,

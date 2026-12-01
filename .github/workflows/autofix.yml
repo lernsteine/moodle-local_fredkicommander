@@ -1,0 +1,69 @@
+name: Autofix (code style and JavaScript build)
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  autofix:
+    runs-on: ubuntu-22.04
+
+    services:
+      postgres:
+        image: postgres:14
+        env:
+          POSTGRES_USER: 'postgres'
+          POSTGRES_HOST_AUTH_METHOD: 'trust'
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          ini-values: max_input_vars=5000
+          coverage: none
+
+      - name: Initialise moodle-plugin-ci
+        run: |
+          composer create-project -n --no-dev --prefer-dist moodlehq/moodle-plugin-ci ci ^4
+          echo $(cd ci/bin; pwd) >> $GITHUB_PATH
+          echo $(cd ci/vendor/bin; pwd) >> $GITHUB_PATH
+          sudo locale-gen en_AU.UTF-8
+          echo "NVM_DIR=$HOME/.nvm" >> $GITHUB_ENV
+
+      - name: Install moodle-plugin-ci
+        run: moodle-plugin-ci install --plugin ./plugin --db-host=127.0.0.1
+        env:
+          DB: pgsql
+          MOODLE_BRANCH: MOODLE_405_STABLE
+
+      - name: Fix code style (phpcbf)
+        run: moodle-plugin-ci phpcbf || true
+
+      - name: Build JavaScript with Moodle grunt
+        run: moodle-plugin-ci grunt || true
+
+      - name: Show remaining code style problems
+        run: moodle-plugin-ci phpcs --max-warnings 0 || true
+
+      - name: Copy results back and commit
+        run: |
+          rsync -a --exclude='.git' --exclude='.github' moodle/local/fredkicommander/ plugin/
+          cd plugin
+          git status --short
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "Apply Moodle code style fixes and grunt build"
+            git push
+          fi

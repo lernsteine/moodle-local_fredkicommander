@@ -42,8 +42,9 @@ final class agent_test extends \basic_testcase {
      * JSON in a code block after a reasoning block is found.
      */
     public function test_parse_fenced_json_with_reasoning(): void {
-        $raw = "<think>hmm</think>\nHere:\n```json\n{\"reply\":\"Done\",\"read\":[{\"tool\":\"list_categories\"," .
-            "\"args\":{}}]}\n```";
+        $fence = str_repeat(chr(96), 3);
+        $raw = "<think>hmm</think>\nHere:\n" . $fence . "json\n{\"reply\":\"Done\",\"read\":[{\"tool\":\"list_categories\"," .
+            "\"args\":{}}]}\n" . $fence;
         $answer = agent::parse($raw);
         $this->assertSame('Done', $answer['reply']);
         $this->assertSame('list_categories', $answer['read'][0]['tool']);
