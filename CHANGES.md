@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.1 (2026-12-01)
+
+* Stable release.
+* Moodle looks up matching plugins in advance, so "switch off the activity Workshop" needs a single request.
+* Empty answers from the AI endpoint are requested once more; replies are shown as plain text.
+* Short hint to FredKI® and FredKI® hosting on the settings page and while no endpoint is configured.
+
 ## 1.0.0 (2026-12-01)
 
 First public release.
