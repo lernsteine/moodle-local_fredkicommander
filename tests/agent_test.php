@@ -26,7 +26,6 @@ namespace local_fredkicommander;
  * @covers     \local_fredkicommander\agent
  */
 final class agent_test extends \basic_testcase {
-
     /**
      * A plain JSON answer is read completely.
      */

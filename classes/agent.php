@@ -31,7 +31,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class agent {
-
     /** Maximum number of plan steps. */
     const MAX_STEPS = 25;
 
@@ -166,8 +165,10 @@ class agent {
             $context['scope'] = 'course chat: only this course can be changed';
             $context['course'] = ['id' => (int)$course->id, 'fullname' => format_string($course->fullname),
                 'format' => $course->format];
-            $context['user_roles_in_course'] = array_values(array_map(fn($r) => $r->shortname,
-                get_user_roles($this->chat, $USER->id)));
+            $context['user_roles_in_course'] = array_values(array_map(
+                fn($r) => $r->shortname,
+                get_user_roles($this->chat, $USER->id)
+            ));
             $context['site_chat_available'] = has_capability('local/fredkicommander:use', \context_system::instance());
         } else {
             $context['scope'] = 'site chat: whole Moodle site, limited by the rights of the user';
@@ -240,7 +241,8 @@ TXT;
         try {
             if ($this->chat->contextlevel == CONTEXT_COURSE && isset($this->tools['course_overview'])) {
                 $data['course_overview'] = $this->tools['course_overview']->run(
-                    ['courseid' => (int)$this->chat->instanceid])['result'];
+                    ['courseid' => (int)$this->chat->instanceid]
+                )['result'];
             } else if (isset($this->tools['search_settings'])) {
                 $words = preg_split('/[^\p{L}\p{N}_]+/u', \core_text::strtolower($message), -1, PREG_SPLIT_NO_EMPTY);
                 $words = array_filter($words, fn($w) => \core_text::strlen($w) >= 4 && !in_array($w, self::STOPWORDS, true));

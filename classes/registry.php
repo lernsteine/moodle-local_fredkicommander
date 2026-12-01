@@ -28,7 +28,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class registry {
-
     /** All tool classes. */
     const TOOLS = [
         tool\search_settings::class,

@@ -26,7 +26,6 @@ namespace local_fredkicommander;
  * @covers     \local_fredkicommander\plan
  */
 final class plan_test extends \basic_testcase {
-
     /**
      * References like "$1.id" are recognised and masked.
      */

@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class update_course extends base {
-
     /** Arguments => [course field, capability]. */
     const FIELDS = [
         'fullname' => ['fullname', 'moodle/course:changefullname'],

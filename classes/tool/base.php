@@ -35,7 +35,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class base {
-
     /** Tool is offered in the site chat. */
     const SCOPE_SYSTEM = 'system';
     /** Tool is offered in the course chat. */

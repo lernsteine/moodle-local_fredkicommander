@@ -37,6 +37,12 @@ function local_fredkicommander_extend_navigation_course(navigation_node $navigat
         return;
     }
     $url = new moodle_url('/local/fredkicommander/index.php', ['contextid' => $context->id]);
-    $navigation->add(get_string('pluginname', 'local_fredkicommander'), $url,
-        navigation_node::TYPE_SETTING, null, 'local_fredkicommander', new pix_icon('i/settings', ''));
+    $navigation->add(
+        get_string('pluginname', 'local_fredkicommander'),
+        $url,
+        navigation_node::TYPE_SETTING,
+        null,
+        'local_fredkicommander',
+        new pix_icon('i/settings', '')
+    );
 }

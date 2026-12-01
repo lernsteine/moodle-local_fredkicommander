@@ -27,7 +27,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class logger {
-
     /** Table name. */
     const TABLE = 'local_fredkicommander_log';
 
@@ -42,8 +41,14 @@ class logger {
      * @param string|null $error
      * @return int id
      */
-    public static function add(context $chat, string $tool, array $args, string $summary, ?array $undo,
-            ?string $error = null): int {
+    public static function add(
+        context $chat,
+        string $tool,
+        array $args,
+        string $summary,
+        ?array $undo,
+        ?string $error = null
+    ): int {
         global $DB, $USER;
         return $DB->insert_record(self::TABLE, (object)[
             'userid' => $USER->id,

@@ -27,7 +27,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class plan {
-
     /** Placeholder pattern: $1.id */
     const PLACEHOLDER = '/^\$(\d+)\.([a-z_]+)$/';
 

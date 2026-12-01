@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class add_block extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      * @return string
@@ -79,8 +78,10 @@ class add_block extends base {
         if (!blocks_name_allowed_in_format($name, $page->pagetype) || !$block->user_can_addto($page)) {
             throw new moodle_exception('blocknotallowed', 'local_fredkicommander', '', $name);
         }
-        if (!$block->instance_allow_multiple()
-                && $DB->record_exists('block_instances', ['parentcontextid' => $context->id, 'blockname' => $name])) {
+        if (
+            !$block->instance_allow_multiple()
+                && $DB->record_exists('block_instances', ['parentcontextid' => $context->id, 'blockname' => $name])
+        ) {
             throw new moodle_exception('blockexists', 'local_fredkicommander', '', $name);
         }
         return [$course, $page, $name];
@@ -124,8 +125,10 @@ class add_block extends base {
         $region = $args['region'] ?? 'side-pre';
         $page->blocks->add_region($region, false); // Theme regions are not loaded outside a page request.
         $page->blocks->add_block($name, $region, 0, false, 'course-view-*');
-        $id = (int)$DB->get_field_sql('SELECT MAX(id) FROM {block_instances} WHERE parentcontextid = ? AND blockname = ?',
-            [$context->id, $name]);
+        $id = (int)$DB->get_field_sql(
+            'SELECT MAX(id) FROM {block_instances} WHERE parentcontextid = ? AND blockname = ?',
+            [$context->id, $name]
+        );
         return [
             'result' => ['blockinstanceid' => $id, 'courseid' => (int)$course->id],
             'summary' => get_string('done_add_block', 'local_fredkicommander', (object)[

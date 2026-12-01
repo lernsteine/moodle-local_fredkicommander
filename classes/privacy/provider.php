@@ -32,10 +32,9 @@ use core_privacy\local\request\writer;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class provider implements
-        \core_privacy\local\metadata\provider,
-        \core_privacy\local\request\core_userlist_provider,
-        \core_privacy\local\request\plugin\provider {
-
+    \core_privacy\local\metadata\provider,
+    \core_privacy\local\request\core_userlist_provider,
+    \core_privacy\local\request\plugin\provider {
     /**
      * Describes the stored and transmitted data.
      *
@@ -66,8 +65,10 @@ class provider implements
      */
     public static function get_contexts_for_userid(int $userid): contextlist {
         $contextlist = new contextlist();
-        $contextlist->add_from_sql('SELECT DISTINCT contextid FROM {local_fredkicommander_log} WHERE userid = :userid',
-            ['userid' => $userid]);
+        $contextlist->add_from_sql(
+            'SELECT DISTINCT contextid FROM {local_fredkicommander_log} WHERE userid = :userid',
+            ['userid' => $userid]
+        );
         return $contextlist;
     }
 
@@ -77,8 +78,11 @@ class provider implements
      * @param userlist $userlist
      */
     public static function get_users_in_context(userlist $userlist) {
-        $userlist->add_from_sql('userid', 'SELECT userid FROM {local_fredkicommander_log} WHERE contextid = :contextid',
-            ['contextid' => $userlist->get_context()->id]);
+        $userlist->add_from_sql(
+            'userid',
+            'SELECT userid FROM {local_fredkicommander_log} WHERE contextid = :contextid',
+            ['contextid' => $userlist->get_context()->id]
+        );
     }
 
     /**
@@ -100,7 +104,9 @@ class provider implements
                     'error' => $r->error, 'timecreated' => transform::datetime($r->timecreated)];
             }
             writer::with_context($context)->export_data(
-                [get_string('pluginname', 'local_fredkicommander')], (object)['changes' => $data]);
+                [get_string('pluginname', 'local_fredkicommander')],
+                (object)['changes' => $data]
+            );
         }
     }
 

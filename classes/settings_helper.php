@@ -30,7 +30,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class settings_helper {
-
     /**
      * Loads the admin tree.
      *
@@ -90,8 +89,10 @@ class settings_helper {
     public static function search(string $query, int $limit = 25): array {
         $query = \core_text::strtolower(trim($query));
         $compact = preg_replace('/[\s\-_.\/]+/u', '', $query);
-        $words = array_filter(preg_split('/[\s,;\/]+/u', $query, -1, PREG_SPLIT_NO_EMPTY),
-            fn($w) => \core_text::strlen($w) >= 3);
+        $words = array_filter(
+            preg_split('/[\s,;\/]+/u', $query, -1, PREG_SPLIT_NO_EMPTY),
+            fn($w) => \core_text::strlen($w) >= 3
+        );
         if ($compact === '') {
             return [];
         }
@@ -154,8 +155,10 @@ class settings_helper {
         if ($plugin === 'local_fredkicommander') {
             return true; // FredKI must never change its own connection or limits.
         }
-        if ($setting instanceof \admin_setting_configpasswordunmask
-                || $setting instanceof \admin_setting_configpasswordunmask_with_advanced) {
+        if (
+            $setting instanceof \admin_setting_configpasswordunmask
+                || $setting instanceof \admin_setting_configpasswordunmask_with_advanced
+        ) {
             return true;
         }
         if (preg_match('/(pass|secret|token|apikey|api_key|salt|privatekey|private_key|credential)/i', $name)) {

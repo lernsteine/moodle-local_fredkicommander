@@ -33,7 +33,6 @@ use local_fredkicommander\plan;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class chat extends external_api {
-
     /**
      * Parameters.
      *
@@ -56,8 +55,10 @@ class chat extends external_api {
      * @return array
      */
     public static function execute(int $contextid, string $message, string $history = '[]'): array {
-        $params = self::validate_parameters(self::execute_parameters(),
-            ['contextid' => $contextid, 'message' => $message, 'history' => $history]);
+        $params = self::validate_parameters(
+            self::execute_parameters(),
+            ['contextid' => $contextid, 'message' => $message, 'history' => $history]
+        );
         $context = \context::instance_by_id($params['contextid']);
         self::validate_context($context);
         $context = chat_context::get($params['contextid']);

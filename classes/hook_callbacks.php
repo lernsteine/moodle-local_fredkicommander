@@ -26,7 +26,6 @@ use core\hook\output\before_footer_html_generation;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class hook_callbacks {
-
     /**
      * Adds a small button (bottom left) that opens FredKI® Commander.
      * In a course it opens the course chat, elsewhere the site chat.
@@ -37,12 +36,16 @@ class hook_callbacks {
     public static function before_footer(before_footer_html_generation $hook): void {
         global $PAGE, $OUTPUT, $CFG;
         // Not on upgrade, install and other bare pages: there the theme styles are missing.
-        if (!empty($CFG->upgraderunning) || moodle_needs_upgrading()
-                || in_array($PAGE->pagelayout, ['maintenance', 'embedded', 'popup', 'print', 'redirect', 'frametop'], true)) {
+        if (
+            !empty($CFG->upgraderunning) || moodle_needs_upgrading()
+                || in_array($PAGE->pagelayout, ['maintenance', 'embedded', 'popup', 'print', 'redirect', 'frametop'], true)
+        ) {
             return;
         }
-        if (during_initial_install() || !isloggedin() || isguestuser()
-                || (defined('AJAX_SCRIPT') && AJAX_SCRIPT) || !get_config('local_fredkicommander', 'quickbutton')) {
+        if (
+            during_initial_install() || !isloggedin() || isguestuser()
+                || (defined('AJAX_SCRIPT') && AJAX_SCRIPT) || !get_config('local_fredkicommander', 'quickbutton')
+        ) {
             return;
         }
         // Scopes the user may use here: the current course and/or the whole site.
@@ -72,10 +75,13 @@ class hook_callbacks {
         }
         [$url, $label] = reset($scopes);
 
-        $button = \html_writer::link($url, $OUTPUT->pix_icon('i/settings', '') .
+        $button = \html_writer::link(
+            $url,
+            $OUTPUT->pix_icon('i/settings', '') .
             \html_writer::span($label, 'sr-only visually-hidden'),
             ['class' => 'local-fredkicommander-quick', 'title' => $label, 'aria-expanded' => 'false',
-                'aria-controls' => 'local-fredkicommander-panel']);
+            'aria-controls' => 'local-fredkicommander-panel']
+        );
 
         $tabs = '';
         $frames = '';
@@ -93,14 +99,24 @@ class hook_callbacks {
         $header = \html_writer::div(
             \html_writer::span('FredKI<sup>®</sup> ' . get_string('commander', 'local_fredkicommander'), 'fka-panel-title') .
             ($tabs ? \html_writer::div($tabs, 'fka-scope-tabs', ['role' => 'group']) : '') .
-            \html_writer::link($url, $OUTPUT->pix_icon('i/externallink', get_string('openfull', 'local_fredkicommander')),
-                ['class' => 'fka-panel-full', 'title' => get_string('openfull', 'local_fredkicommander')]) .
+            \html_writer::link(
+                $url,
+                $OUTPUT->pix_icon('i/externallink', get_string('openfull', 'local_fredkicommander')),
+                ['class' => 'fka-panel-full', 'title' => get_string('openfull', 'local_fredkicommander')]
+            ) .
             \html_writer::tag('button', '&times;', ['type' => 'button', 'class' => 'fka-panel-close',
                 'title' => get_string('closebuttontitle'), 'aria-label' => get_string('closebuttontitle')]),
-            'fka-panel-header');
-        $panel = \html_writer::div($header . $frames,
-            'local-fredkicommander-panel', ['id' => 'local-fredkicommander-panel', 'aria-hidden' => 'true', 'role' => 'dialog',
-                'aria-label' => get_string('pluginname', 'local_fredkicommander')]);
+            'fka-panel-header'
+        );
+        $panel = \html_writer::div(
+            $header . $frames,
+            'local-fredkicommander-panel',
+            ['id' => 'local-fredkicommander-panel', 'aria-hidden' => 'true', 'role' => 'dialog',
+            'aria-label' => get_string(
+                'pluginname',
+                'local_fredkicommander'
+            )]
+        );
         $hook->add_html($button . $panel);
         $PAGE->requires->js_call_amd('local_fredkicommander/quick', 'init');
     }

@@ -32,8 +32,12 @@ $revertid = optional_param('revert', 0, PARAM_INT);
 if ($revertid && confirm_sesskey()) {
     try {
         $log = \local_fredkicommander\logger::revert($revertid);
-        redirect($baseurl, get_string('reverted', 'local_fredkicommander', $log->summary), null,
-            \core\output\notification::NOTIFY_SUCCESS);
+        redirect(
+            $baseurl,
+            get_string('reverted', 'local_fredkicommander', $log->summary),
+            null,
+            \core\output\notification::NOTIFY_SUCCESS
+        );
     } catch (Throwable $e) {
         redirect($baseurl, $e->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
     }
@@ -59,8 +63,12 @@ foreach ($records as $log) {
     $text = $log->status === 'failed' ? $log->tool . ': ' . $log->error : $log->summary;
     $action = '';
     if ($log->status === 'done' && !empty($log->undodata)) {
-        $action = $OUTPUT->single_button(new moodle_url($baseurl, ['revert' => $log->id, 'sesskey' => sesskey()]),
-            get_string('undo', 'local_fredkicommander'), 'post', ['class' => 'm-0']);
+        $action = $OUTPUT->single_button(
+            new moodle_url($baseurl, ['revert' => $log->id, 'sesskey' => sesskey()]),
+            get_string('undo', 'local_fredkicommander'),
+            'post',
+            ['class' => 'm-0']
+        );
     }
     $table->data[] = [
         userdate($log->timecreated, get_string('strftimedatetimeshort', 'langconfig')),

@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class add_activity extends base {
-
     /** Supported module types. */
     const TYPES = ['label', 'page', 'url'];
 

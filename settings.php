@@ -25,71 +25,115 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($hassiteconfig || has_capability('local/fredkicommander:use', context_system::instance())) {
-    $ADMIN->add('localplugins', new admin_category('local_fredkicommander_cat',
-        get_string('pluginname', 'local_fredkicommander')));
+    $ADMIN->add('localplugins', new admin_category(
+        'local_fredkicommander_cat',
+        get_string('pluginname', 'local_fredkicommander')
+    ));
 
-    $ADMIN->add('local_fredkicommander_cat', new admin_externalpage('local_fredkicommander_chat',
+    $ADMIN->add('local_fredkicommander_cat', new admin_externalpage(
+        'local_fredkicommander_chat',
         get_string('chatpage', 'local_fredkicommander'),
         new moodle_url('/local/fredkicommander/index.php'),
-        'local/fredkicommander:use'));
+        'local/fredkicommander:use'
+    ));
 
-    $ADMIN->add('local_fredkicommander_cat', new admin_externalpage('local_fredkicommander_log',
+    $ADMIN->add('local_fredkicommander_cat', new admin_externalpage(
+        'local_fredkicommander_log',
         get_string('logpage', 'local_fredkicommander'),
         new moodle_url('/local/fredkicommander/log.php'),
-        'local/fredkicommander:viewlog'));
+        'local/fredkicommander:viewlog'
+    ));
 }
 
 if ($hassiteconfig) {
     $settings = new admin_settingpage('local_fredkicommander', get_string('settings', 'local_fredkicommander'));
 
-    $settings->add(new admin_setting_heading('local_fredkicommander/connection',
+    $settings->add(new admin_setting_heading(
+        'local_fredkicommander/connection',
         get_string('connection', 'local_fredkicommander'),
-        get_string('connection_desc', 'local_fredkicommander')));
+        get_string('connection_desc', 'local_fredkicommander')
+    ));
 
-    $settings->add(new admin_setting_configtext('local_fredkicommander/endpoint',
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/endpoint',
         get_string('endpoint', 'local_fredkicommander'),
-        get_string('endpoint_desc', 'local_fredkicommander'), '', PARAM_URL));
+        get_string('endpoint_desc', 'local_fredkicommander'),
+        '',
+        PARAM_URL
+    ));
 
-    $settings->add(new admin_setting_configpasswordunmask('local_fredkicommander/apikey',
+    $settings->add(new admin_setting_configpasswordunmask(
+        'local_fredkicommander/apikey',
         get_string('apikey', 'local_fredkicommander'),
-        get_string('apikey_desc', 'local_fredkicommander'), ''));
+        get_string('apikey_desc', 'local_fredkicommander'),
+        ''
+    ));
 
-    $settings->add(new admin_setting_configtext('local_fredkicommander/model',
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/model',
         get_string('model', 'local_fredkicommander'),
-        get_string('model_desc', 'local_fredkicommander'), 'fredki', PARAM_RAW_TRIMMED));
+        get_string('model_desc', 'local_fredkicommander'),
+        'fredki',
+        PARAM_RAW_TRIMMED
+    ));
 
-    $settings->add(new admin_setting_configtext('local_fredkicommander/timeout',
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/timeout',
         get_string('timeout', 'local_fredkicommander'),
-        get_string('timeout_desc', 'local_fredkicommander'), 90, PARAM_INT));
+        get_string('timeout_desc', 'local_fredkicommander'),
+        90,
+        PARAM_INT
+    ));
 
-    $settings->add(new admin_setting_configtext('local_fredkicommander/maxrounds',
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/maxrounds',
         get_string('maxrounds', 'local_fredkicommander'),
-        get_string('maxrounds_desc', 'local_fredkicommander'), 4, PARAM_INT));
+        get_string('maxrounds_desc', 'local_fredkicommander'),
+        4,
+        PARAM_INT
+    ));
 
-    $settings->add(new admin_setting_heading('local_fredkicommander/behaviour',
-        get_string('behaviour', 'local_fredkicommander'), ''));
+    $settings->add(new admin_setting_heading(
+        'local_fredkicommander/behaviour',
+        get_string('behaviour', 'local_fredkicommander'),
+        ''
+    ));
 
-    $settings->add(new admin_setting_configcheckbox('local_fredkicommander/autoexecute',
+    $settings->add(new admin_setting_configcheckbox(
+        'local_fredkicommander/autoexecute',
         get_string('autoexecute', 'local_fredkicommander'),
-        get_string('autoexecute_desc', 'local_fredkicommander'), 1));
+        get_string('autoexecute_desc', 'local_fredkicommander'),
+        1
+    ));
 
-    $settings->add(new admin_setting_configcheckbox('local_fredkicommander/coursechat',
+    $settings->add(new admin_setting_configcheckbox(
+        'local_fredkicommander/coursechat',
         get_string('coursechat', 'local_fredkicommander'),
-        get_string('coursechat_desc', 'local_fredkicommander'), 1));
+        get_string('coursechat_desc', 'local_fredkicommander'),
+        1
+    ));
 
-    $settings->add(new admin_setting_configcheckbox('local_fredkicommander/quickbutton',
+    $settings->add(new admin_setting_configcheckbox(
+        'local_fredkicommander/quickbutton',
         get_string('quickbutton', 'local_fredkicommander'),
-        get_string('quickbutton_desc', 'local_fredkicommander'), 1));
+        get_string('quickbutton_desc', 'local_fredkicommander'),
+        1
+    ));
 
-    $settings->add(new admin_setting_configcheckbox('local_fredkicommander/sendpersonal',
+    $settings->add(new admin_setting_configcheckbox(
+        'local_fredkicommander/sendpersonal',
         get_string('sendpersonal', 'local_fredkicommander'),
-        get_string('sendpersonal_desc', 'local_fredkicommander'), 0));
+        get_string('sendpersonal_desc', 'local_fredkicommander'),
+        0
+    ));
 
-    $settings->add(new admin_setting_configtextarea('local_fredkicommander/blockedsettings',
+    $settings->add(new admin_setting_configtextarea(
+        'local_fredkicommander/blockedsettings',
         get_string('blockedsettings', 'local_fredkicommander'),
         get_string('blockedsettings_desc', 'local_fredkicommander'),
         "auth\nregisterauth\nallowbeforeblock\ncurlsecurityblockedhosts\ncurlsecurityallowedport\n" .
-        "passwordpolicy\nsiteadmins\nenablewebservices\nenablemobilewebservice"));
+        "passwordpolicy\nsiteadmins\nenablewebservices\nenablemobilewebservice"
+    ));
 
     $ADMIN->add('local_fredkicommander_cat', $settings);
     $settings = null; // Already added to our own category.

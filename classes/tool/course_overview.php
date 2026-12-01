@@ -24,7 +24,6 @@ namespace local_fredkicommander\tool;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class course_overview extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      * @return string
@@ -107,8 +106,12 @@ class course_overview extends base {
             }
         }
         $blocks = [];
-        $instances = $DB->get_records('block_instances', ['parentcontextid' => $context->id], 'id',
-            'id, blockname, defaultregion');
+        $instances = $DB->get_records(
+            'block_instances',
+            ['parentcontextid' => $context->id],
+            'id',
+            'id, blockname, defaultregion'
+        );
         foreach ($instances as $b) {
             $blocks[] = ['id' => (int)$b->id, 'block' => $b->blockname, 'region' => $b->defaultregion];
         }

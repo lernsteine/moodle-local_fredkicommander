@@ -28,7 +28,6 @@ use core_privacy\local\metadata\collection;
  * @covers     \local_fredkicommander\privacy\provider
  */
 final class provider_test extends \core_privacy\tests\provider_testcase {
-
     /**
      * Metadata describes the log table and the external FredKI® service.
      */
@@ -49,8 +48,11 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             'tool' => 'set_setting', 'args' => '{}', 'summary' => 'Test', 'status' => 'done', 'timecreated' => time()]);
         $contextlist = provider::get_contexts_for_userid($user->id);
         $this->assertCount(1, $contextlist);
-        provider::delete_data_for_user(new \core_privacy\local\request\approved_contextlist($user, 'local_fredkicommander',
-            [$context->id]));
+        provider::delete_data_for_user(new \core_privacy\local\request\approved_contextlist(
+            $user,
+            'local_fredkicommander',
+            [$context->id]
+        ));
         $this->assertFalse($DB->record_exists('local_fredkicommander_log', ['userid' => $user->id]));
     }
 }

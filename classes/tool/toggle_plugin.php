@@ -27,7 +27,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class toggle_plugin extends base {
-
     /** Plugin types FredKI must not switch (login security). */
     const PROTECTED_TYPES = ['auth'];
 
@@ -98,9 +97,15 @@ class toggle_plugin extends base {
      */
     public function preview(array $args): string {
         [, , $enabled] = $this->info($args['component']);
-        return get_string($args['enabled'] ? 'tool_enable_plugin' : 'tool_disable_plugin', 'local_fredkicommander',
+        return get_string(
+            $args['enabled'] ? 'tool_enable_plugin' : 'tool_disable_plugin',
+            'local_fredkicommander',
             (object)['component' => $args['component'], 'pluginname' => $this->pluginname($args['component']),
-                'state' => get_string($enabled ? 'stateenabled' : 'statedisabled', 'local_fredkicommander')]);
+            'state' => get_string(
+                $enabled ? 'stateenabled' : 'statedisabled',
+                'local_fredkicommander'
+            )]
+        );
     }
 
     /**
@@ -125,8 +130,11 @@ class toggle_plugin extends base {
         $class::enable_plugin($name, (int)$args['enabled']);
         return [
             'result' => ['component' => $args['component'], 'enabled' => (bool)$args['enabled']],
-            'summary' => get_string($args['enabled'] ? 'done_enable_plugin' : 'done_disable_plugin', 'local_fredkicommander',
-                $this->pluginname($args['component'])),
+            'summary' => get_string(
+                $args['enabled'] ? 'done_enable_plugin' : 'done_disable_plugin',
+                'local_fredkicommander',
+                $this->pluginname($args['component'])
+            ),
             'undo' => ['component' => $args['component'], 'enabled' => $enabled ? 1 : 0],
         ];
     }

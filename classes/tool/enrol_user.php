@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class enrol_user extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      * @return string
@@ -70,8 +69,12 @@ class enrol_user extends base {
         if (!enrol_is_enabled('manual')) {
             throw new moodle_exception('nomanualenrol', 'local_fredkicommander');
         }
-        $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual', 'status' => ENROL_INSTANCE_ENABLED],
-            '*', IGNORE_MULTIPLE);
+        $instance = $DB->get_record(
+            'enrol',
+            ['courseid' => $course->id, 'enrol' => 'manual', 'status' => ENROL_INSTANCE_ENABLED],
+            '*',
+            IGNORE_MULTIPLE
+        );
         if (!$instance) {
             throw new moodle_exception('nomanualenrol', 'local_fredkicommander');
         }

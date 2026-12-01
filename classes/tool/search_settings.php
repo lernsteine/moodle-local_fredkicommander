@@ -26,7 +26,6 @@ use local_fredkicommander\settings_helper;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class search_settings extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      * @return string

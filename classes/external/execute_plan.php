@@ -35,7 +35,6 @@ use local_fredkicommander\plan;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class execute_plan extends external_api {
-
     /**
      * Parameters.
      *
