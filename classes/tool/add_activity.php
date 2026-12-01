@@ -1,0 +1,169 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_fredkicommander\tool;
+
+use moodle_exception;
+
+/**
+ * Write tool: add simple content to a course (text and media area, page, link).
+ *
+ * @package    local_fredkicommander
+ * @copyright  2026 LERNSTEINE® Ralf Hagemeister
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class add_activity extends base {
+
+    /** Supported module types. */
+    const TYPES = ['label', 'page', 'url'];
+
+    /**
+     * Short English description of the tool for FredKI®.
+     * @return string
+     */
+    public function description(): string {
+        return 'Add content to a course section. type "label" = text and media area shown on the course page ' .
+            '(content = HTML), "page" = page with HTML content, "url" = link to a website (url required). ' .
+            'The result contains the course module id ("$N.cmid").';
+    }
+
+    /**
+     * Parameters of the tool.
+     * @return array
+     */
+    public function params(): array {
+        return [
+            'courseid' => [PARAM_INT, true, 'course id'],
+            'section' => [PARAM_INT, true, 'section number'],
+            'type' => [PARAM_ALPHA, true, 'label, page or url'],
+            'name' => [PARAM_TEXT, false, 'name (required for page and url)'],
+            'content' => [PARAM_CLEANHTML, false, 'HTML content (label, page) or description (url)'],
+            'url' => [PARAM_URL, false, 'web address for type url'],
+            'visible' => [PARAM_BOOL, false, '1 = visible (default), 0 = hidden'],
+        ];
+    }
+
+    /**
+     * Whether the current user may use this tool in this chat.
+     * @return bool
+     */
+    public function available(): bool {
+        return $this->chat_cap('moodle/course:manageactivities');
+    }
+
+    /**
+     * Checks arguments and rights.
+     *
+     * @param array $args
+     * @return \stdClass course
+     */
+    protected function check(array $args): \stdClass {
+        global $DB;
+        $course = $this->get_course($args['courseid']);
+        $context = \context_course::instance($course->id);
+        if (!in_array($args['type'], self::TYPES, true)) {
+            throw new moodle_exception('typenotsupported', 'local_fredkicommander', '', $args['type']);
+        }
+        if (!$DB->record_exists('modules', ['name' => $args['type'], 'visible' => 1])) {
+            throw new moodle_exception('pluginnotfound', 'local_fredkicommander', '', 'mod_' . $args['type']);
+        }
+        require_capability('moodle/course:manageactivities', $context);
+        require_capability('mod/' . $args['type'] . ':addinstance', $context);
+        if ($args['type'] !== 'label' && empty($args['name'])) {
+            throw new moodle_exception('missingarg', 'local_fredkicommander', '', 'name');
+        }
+        if ($args['type'] === 'url' && empty($args['url'])) {
+            throw new moodle_exception('missingarg', 'local_fredkicommander', '', 'url');
+        }
+        if (!$DB->record_exists('course_sections', ['course' => $course->id, 'section' => $args['section']])) {
+            throw new moodle_exception('sectionnotfound', 'local_fredkicommander', '', $args['section']);
+        }
+        return $course;
+    }
+
+    /**
+     * Readable description of what the call will do.
+     *
+     * @param array $args
+     * @return string
+     */
+    public function preview(array $args): string {
+        $course = $this->check($args);
+        return get_string('tool_add_activity', 'local_fredkicommander', (object)[
+            'type' => get_string('modulename', 'mod_' . $args['type']),
+            'name' => $args['name'] ?? $this->short($args['content'] ?? '', 50),
+            'course' => format_string($course->fullname),
+            'section' => get_section_name($course, $args['section']),
+        ]);
+    }
+
+    /**
+     * Runs the tool.
+     *
+     * @param array $args
+     * @return array
+     */
+    public function run(array $args): array {
+        global $CFG;
+        require_once($CFG->dirroot . '/course/modlib.php');
+        require_once($CFG->libdir . '/resourcelib.php');
+        require_once($CFG->libdir . '/filelib.php');
+        $course = $this->check($args);
+        $content = $args['content'] ?? '';
+        $info = (object)[
+            'modulename' => $args['type'],
+            'course' => $course->id,
+            'section' => $args['section'],
+            'visible' => $args['visible'] ?? 1,
+            'name' => $args['name'] ?? '',
+            'introeditor' => ['text' => $args['type'] === 'page' ? '' : $content, 'format' => FORMAT_HTML,
+                'itemid' => file_get_unused_draft_itemid()],
+        ];
+        if ($args['type'] === 'page') {
+            $info->content = $content;
+            $info->contentformat = FORMAT_HTML;
+            $info->display = RESOURCELIB_DISPLAY_OPEN;
+            $info->printintro = 0;
+            $info->printheading = 1;
+            $info->printlastmodified = 1;
+        } else if ($args['type'] === 'url') {
+            $info->externalurl = $args['url'];
+            $info->display = RESOURCELIB_DISPLAY_AUTO;
+            $info->printintro = 1;
+        }
+        $result = create_module($info);
+        return [
+            'result' => ['cmid' => (int)$result->coursemodule, 'courseid' => (int)$course->id],
+            'summary' => get_string('done_add_activity', 'local_fredkicommander', (object)[
+                'type' => get_string('modulename', 'mod_' . $args['type']),
+                'name' => $args['name'] ?? '', 'course' => format_string($course->fullname)]),
+            'undo' => ['cmid' => (int)$result->coursemodule],
+        ];
+    }
+
+    /**
+     * Reverts a change made by run().
+     *
+     * @param array $undo
+     */
+    public function revert(array $undo): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $cm = get_coursemodule_from_id('', $undo['cmid'], 0, false, MUST_EXIST);
+        require_capability('moodle/course:manageactivities', \context_module::instance($cm->id));
+        course_delete_module($cm->id);
+    }
+}

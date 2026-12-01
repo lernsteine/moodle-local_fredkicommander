@@ -1,0 +1,121 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_fredkicommander\external;
+
+use core_external\external_api;
+use core_external\external_function_parameters;
+use core_external\external_multiple_structure;
+use core_external\external_single_structure;
+use core_external\external_value;
+use local_fredkicommander\agent;
+use local_fredkicommander\chat_context;
+use local_fredkicommander\plan;
+
+/**
+ * Sends an instruction to FredKI.
+ *
+ * @package    local_fredkicommander
+ * @copyright  2026 LERNSTEINE® Ralf Hagemeister
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class chat extends external_api {
+
+    /**
+     * Parameters.
+     *
+     * @return external_function_parameters
+     */
+    public static function execute_parameters(): external_function_parameters {
+        return new external_function_parameters([
+            'contextid' => new external_value(PARAM_INT, 'chat context'),
+            'message' => new external_value(PARAM_RAW, 'instruction'),
+            'history' => new external_value(PARAM_RAW, 'JSON list of earlier messages', VALUE_DEFAULT, '[]'),
+        ]);
+    }
+
+    /**
+     * Asks FredKI.
+     *
+     * @param int $contextid
+     * @param string $message
+     * @param string $history
+     * @return array
+     */
+    public static function execute(int $contextid, string $message, string $history = '[]'): array {
+        $params = self::validate_parameters(self::execute_parameters(),
+            ['contextid' => $contextid, 'message' => $message, 'history' => $history]);
+        $context = \context::instance_by_id($params['contextid']);
+        self::validate_context($context);
+        $context = chat_context::get($params['contextid']);
+
+        $message = \core_text::substr(trim(clean_param($params['message'], PARAM_NOTAGS)), 0, 4000);
+        if ($message === '') {
+            throw new \invalid_parameter_exception('empty message');
+        }
+        $history = json_decode($params['history'], true);
+        $history = is_array($history) ? $history : [];
+
+        $answer = (new agent($context))->ask($message, $history);
+
+        // Carry out the plan right away if configured and every step is valid.
+        $results = [];
+        $executed = false;
+        $allok = $answer['steps'] && !in_array(false, array_column($answer['steps'], 'ok'), true);
+        if ($allok && get_config('local_fredkicommander', 'autoexecute')) {
+            $results = plan::execute($context, $answer['plan']);
+            $executed = true;
+        }
+        return [
+            'reply' => $answer['reply'],
+            'reads' => $answer['reads'],
+            'steps' => $answer['steps'],
+            'plan' => json_encode($answer['plan'], JSON_UNESCAPED_UNICODE),
+            'executed' => $executed,
+            'results' => $results,
+        ];
+    }
+
+    /**
+     * Return structure.
+     *
+     * @return external_single_structure
+     */
+    public static function execute_returns(): external_single_structure {
+        return new external_single_structure([
+            'reply' => new external_value(PARAM_RAW, 'text answer of FredKI'),
+            'reads' => new external_multiple_structure(new external_value(PARAM_TEXT, 'what FredKI looked up')),
+            'steps' => new external_multiple_structure(new external_single_structure([
+                'index' => new external_value(PARAM_INT, 'step number'),
+                'tool' => new external_value(PARAM_ALPHANUMEXT, 'tool'),
+                'preview' => new external_value(PARAM_TEXT, 'what will happen'),
+                'ok' => new external_value(PARAM_BOOL, 'allowed and valid'),
+                'error' => new external_value(PARAM_TEXT, 'why not'),
+            ])),
+            'plan' => new external_value(PARAM_RAW, 'JSON plan to confirm'),
+            'executed' => new external_value(PARAM_BOOL, 'plan was carried out right away'),
+            'results' => new external_multiple_structure(new external_single_structure([
+                'index' => new external_value(PARAM_INT, 'step number'),
+                'tool' => new external_value(PARAM_ALPHANUMEXT, 'tool'),
+                'ok' => new external_value(PARAM_BOOL, 'success'),
+                'summary' => new external_value(PARAM_TEXT, 'what happened'),
+                'error' => new external_value(PARAM_TEXT, 'error'),
+                'logid' => new external_value(PARAM_INT, 'log id'),
+                'revertible' => new external_value(PARAM_BOOL, 'can be reverted'),
+            ])),
+        ]);
+    }
+}

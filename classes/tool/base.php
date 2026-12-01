@@ -1,0 +1,308 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_fredkicommander\tool;
+
+use context;
+use context_course;
+use context_system;
+use moodle_exception;
+
+/**
+ * Base class of all FredKI® Commander tools.
+ *
+ * A tool is one clearly limited action FredKI may ask for. Read tools run
+ * immediately (FredKI uses them to look things up). Write tools are only
+ * collected into a plan, shown to the user and executed after confirmation.
+ * Every tool checks the normal Moodle capabilities of the current user in
+ * the target context, so FredKI can never do more than the user herself.
+ *
+ * @package    local_fredkicommander
+ * @copyright  2026 LERNSTEINE® Ralf Hagemeister
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+abstract class base {
+
+    /** Tool is offered in the site chat. */
+    const SCOPE_SYSTEM = 'system';
+    /** Tool is offered in the course chat. */
+    const SCOPE_COURSE = 'course';
+
+    /** @var context Context of the chat (system or course). */
+    protected context $chat;
+
+    /**
+     * Constructor.
+     *
+     * @param context $chat context of the chat
+     */
+    public function __construct(context $chat) {
+        $this->chat = $chat;
+    }
+
+    /**
+     * Tool name as used by FredKI, e.g. "set_setting".
+     *
+     * @return string
+     */
+    public function name(): string {
+        $parts = explode('\\', static::class);
+        return end($parts);
+    }
+
+    /**
+     * Short English description for FredKI.
+     *
+     * @return string
+     */
+    abstract public function description(): string;
+
+    /**
+     * Parameters: name => [PARAM_* type, required (bool), description].
+     *
+     * In a course chat the parameter "courseid" is always set to the current course.
+     *
+     * @return array
+     */
+    public function params(): array {
+        return [];
+    }
+
+    /**
+     * Whether the tool changes something (needs confirmation).
+     *
+     * @return bool
+     */
+    public function is_write(): bool {
+        return true;
+    }
+
+    /**
+     * Where the tool is offered.
+     *
+     * @return string[]
+     */
+    public function scopes(): array {
+        return [self::SCOPE_SYSTEM, self::SCOPE_COURSE];
+    }
+
+    /**
+     * Whether the current user may use this tool at all in this chat.
+     * Used to build the tool list for FredKI. Detailed checks happen in run().
+     *
+     * @return bool
+     */
+    abstract public function available(): bool;
+
+    /**
+     * Human readable description of what the call will do (shown before confirmation).
+     *
+     * @param array $args cleaned arguments
+     * @return string
+     */
+    abstract public function preview(array $args): string;
+
+    /**
+     * Run the tool.
+     *
+     * @param array $args cleaned arguments
+     * @return array ['result' => array (returned to FredKI / later steps),
+     *                'summary' => string, 'undo' => array|null]
+     */
+    abstract public function run(array $args): array;
+
+    /**
+     * Revert a change made by run().
+     *
+     * @param array $undo the undo data returned by run()
+     */
+    public function revert(array $undo): void {
+        throw new moodle_exception('notrevertible', 'local_fredkicommander');
+    }
+
+    /**
+     * Whether the chat is a course chat.
+     *
+     * @return bool
+     */
+    protected function in_course(): bool {
+        return $this->chat->contextlevel == CONTEXT_COURSE;
+    }
+
+    /**
+     * The scope of the chat.
+     *
+     * @return string
+     */
+    public function chat_scope(): string {
+        return $this->in_course() ? self::SCOPE_COURSE : self::SCOPE_SYSTEM;
+    }
+
+    /**
+     * Validates and cleans the arguments according to params().
+     *
+     * @param array $args raw arguments
+     * @return array
+     */
+    public function clean_args(array $args): array {
+        $clean = [];
+        foreach ($this->params() as $name => [$type, $required, $desc]) {
+            if ($name === 'courseid' && $this->in_course()) {
+                $clean['courseid'] = (int)$this->chat->instanceid;
+                continue;
+            }
+            if (!array_key_exists($name, $args) || $args[$name] === '' || $args[$name] === null) {
+                if ($required) {
+                    throw new moodle_exception('missingarg', 'local_fredkicommander', '', $name);
+                }
+                continue;
+            }
+            $value = $args[$name];
+            if (is_array($value) || is_object($value)) {
+                throw new moodle_exception('invalidarg', 'local_fredkicommander', '', $name);
+            }
+            if ($type === PARAM_BOOL) {
+                $value = in_array(strtolower((string)$value), ['1', 'true', 'yes', 'on', 'ja'], true) ? 1 : 0;
+            } else {
+                $value = clean_param((string)$value, $type);
+            }
+            $clean[$name] = $value;
+        }
+        return $clean;
+    }
+
+    /**
+     * Description of the tool for FredKI.
+     *
+     * @return array
+     */
+    public function export_for_agent(): array {
+        $params = [];
+        foreach ($this->params() as $name => [$type, $required, $desc]) {
+            if ($name === 'courseid' && $this->in_course()) {
+                continue; // Always the current course.
+            }
+            $params[$name] = ($required ? 'required' : 'optional') . ', ' . $this->type_label($type) . ': ' . $desc;
+        }
+        return [
+            'tool' => $this->name(),
+            'kind' => $this->is_write() ? 'write' : 'read',
+            'description' => $this->description(),
+            'args' => (object)$params,
+        ];
+    }
+
+    /**
+     * Friendly name of a PARAM_* type.
+     *
+     * @param string $type
+     * @return string
+     */
+    protected function type_label(string $type): string {
+        switch ($type) {
+            case PARAM_INT:
+                return 'integer';
+            case PARAM_BOOL:
+                return 'boolean';
+            case PARAM_URL:
+                return 'url';
+            case PARAM_RAW:
+            case PARAM_CLEANHTML:
+                return 'text/html';
+            default:
+                return 'text';
+        }
+    }
+
+    /**
+     * Loads the target course and checks that it belongs to the chat.
+     *
+     * @param int $courseid
+     * @return \stdClass
+     */
+    protected function get_course(int $courseid): \stdClass {
+        if ($this->in_course() && $courseid != $this->chat->instanceid) {
+            throw new moodle_exception('wrongcourse', 'local_fredkicommander');
+        }
+        if ($courseid == SITEID) {
+            throw new moodle_exception('wrongcourse', 'local_fredkicommander');
+        }
+        return get_course($courseid);
+    }
+
+    /**
+     * Context of a course.
+     *
+     * @param int $courseid
+     * @return context_course
+     */
+    protected function course_context(int $courseid): context_course {
+        $this->get_course($courseid);
+        return context_course::instance($courseid);
+    }
+
+    /**
+     * Whether the user has a capability in the system context and the chat is the site chat.
+     *
+     * @param string $capability
+     * @return bool
+     */
+    protected function site_cap(string $capability): bool {
+        return !$this->in_course() && has_capability($capability, context_system::instance());
+    }
+
+    /**
+     * Whether the user has a capability in the chat context (course) or anywhere (site chat).
+     * For the site chat we only check the system context; the real check happens in run().
+     *
+     * @param string $capability
+     * @return bool
+     */
+    protected function chat_cap(string $capability): bool {
+        if ($this->in_course()) {
+            return has_capability($capability, $this->chat);
+        }
+        return has_capability($capability, context_system::instance());
+    }
+
+    /**
+     * Converts a date "YYYY-MM-DD" (or "YYYY-MM-DD HH:MM") in the user's time zone into a timestamp.
+     *
+     * @param string $date
+     * @return int
+     */
+    protected function parse_date(string $date): int {
+        $tz = \core_date::get_user_timezone_object();
+        foreach (['Y-m-d H:i', 'Y-m-d', 'd.m.Y H:i', 'd.m.Y'] as $format) {
+            $dt = \DateTime::createFromFormat('!' . $format, trim($date), $tz);
+            if ($dt !== false) {
+                return $dt->getTimestamp();
+            }
+        }
+        throw new moodle_exception('invaliddate', 'local_fredkicommander', '', $date);
+    }
+
+    /**
+     * Shortens text for previews.
+     *
+     * @param string|null $text
+     * @param int $length
+     * @return string
+     */
+    protected function short(?string $text, int $length = 80): string {
+        return shorten_text(trim(strip_tags((string)$text)), $length);
+    }
+}

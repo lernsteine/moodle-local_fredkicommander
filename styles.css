@@ -1,0 +1,557 @@
+/* FredKI® Commander chat. */
+.local-fredkicommander {
+    --fka-primary: var(--bs-primary, var(--primary, #0f6cbf));
+    --fka-border: #e6e8ec;
+    --fka-muted: #6b7280;
+    --fka-bg: #f7f8fa;
+    max-width: 780px;
+    margin: 1.5rem auto 2rem;
+}
+
+.local-fredkicommander .fka-shell {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid var(--fka-border);
+    border-radius: 1.25rem;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.06);
+    overflow: hidden;
+    height: min(78vh, 820px);
+}
+
+.local-fredkicommander .fka-header {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--fka-border);
+}
+
+.local-fredkicommander .fka-header-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.local-fredkicommander .fka-title {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+.local-fredkicommander .fka-title sup,
+.local-fredkicommander-panel .fka-panel-title sup {
+    font-size: 0.55em;
+    top: -0.75em;
+}
+
+.local-fredkicommander .fka-subtitle {
+    font-size: 0.85rem;
+    color: var(--fka-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.local-fredkicommander .fka-loglink {
+    font-size: 0.85rem;
+    color: var(--fka-muted);
+    white-space: nowrap;
+}
+
+.local-fredkicommander .fka-loglink:hover {
+    color: var(--fka-primary);
+}
+
+.local-fredkicommander .fka-alert {
+    margin: 1rem 1.25rem 0;
+}
+
+.local-fredkicommander .fka-avatar {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #8a93a3;
+    background: #eef1f5;
+}
+
+.local-fredkicommander .fka-avatar-md {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.local-fredkicommander .fka-avatar-lg {
+    width: 3.5rem;
+    height: 3.5rem;
+    background: #fff;
+    border: 1px solid var(--fka-border);
+}
+
+.local-fredkicommander .fka-done .fka-results {
+    margin-bottom: 0.4rem;
+}
+
+.local-fredkicommander .fka-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.5rem 1.25rem;
+    background: var(--fka-bg);
+    scroll-behavior: smooth;
+}
+
+.local-fredkicommander .fka-empty {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    text-align: center;
+    animation: fka-fade-in 0.4s ease both;
+}
+
+.local-fredkicommander .fka-empty-text {
+    font-size: 1.2rem;
+    font-weight: 500;
+    color: #1f2937;
+    max-width: 26rem;
+    margin: 0;
+}
+
+.local-fredkicommander .fka-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+    animation: fka-rise 0.25s ease both;
+}
+
+.local-fredkicommander .fka-row-user {
+    justify-content: flex-end;
+}
+
+.local-fredkicommander .fka-msg {
+    max-width: 82%;
+    padding: 0.7rem 1rem;
+    border-radius: 1.1rem;
+    line-height: 1.5;
+}
+
+.local-fredkicommander .fka-assistant {
+    background: #fff;
+    border: 1px solid var(--fka-border);
+    border-bottom-left-radius: 0.35rem;
+    color: #1f2937;
+}
+
+.local-fredkicommander .fka-user {
+    background: var(--fka-primary);
+    color: #fff;
+    border-bottom-right-radius: 0.35rem;
+}
+
+.local-fredkicommander .fka-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.local-fredkicommander .fka-dots {
+    display: flex;
+    gap: 0.3rem;
+    padding: 0.35rem 0.1rem;
+}
+
+.local-fredkicommander .fka-dots span {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: #9ca3af;
+    animation: fka-bounce 1.2s infinite ease-in-out;
+}
+
+.local-fredkicommander .fka-dots span:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.local-fredkicommander .fka-dots span:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+.local-fredkicommander .fka-reads {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: -0.25rem 0 0.9rem 2.6rem;
+    font-size: 0.75rem;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-chip {
+    background: #eef1f5;
+    border-radius: 1rem;
+    padding: 0.1rem 0.55rem;
+}
+
+.local-fredkicommander .fka-plan {
+    margin: 0 0 1rem 2.6rem;
+    max-width: calc(82% + 0.5rem);
+    background: #fff;
+    border: 1px solid var(--fka-border);
+    border-radius: 1rem;
+    padding: 0.9rem 1rem;
+    box-shadow: 0 4px 14px rgba(16, 24, 40, 0.06);
+    animation: fka-rise 0.25s ease both;
+}
+
+.local-fredkicommander .fka-planheading {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--fka-muted);
+    margin-bottom: 0.6rem;
+}
+
+.local-fredkicommander .fka-steps,
+.local-fredkicommander .fka-results {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 0.75rem;
+    counter-reset: fka-step;
+}
+
+.local-fredkicommander .fka-steps li {
+    position: relative;
+    padding: 0.35rem 0 0.35rem 2rem;
+    counter-increment: fka-step;
+}
+
+.local-fredkicommander .fka-steps li::before {
+    content: counter(fka-step);
+    position: absolute;
+    left: 0;
+    top: 0.35rem;
+    width: 1.4rem;
+    height: 1.4rem;
+    border-radius: 50%;
+    background: #eaf2fb;
+    color: var(--fka-primary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.local-fredkicommander .fka-steps li.fka-blocked {
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-steps li.fka-blocked::before {
+    background: #fdecea;
+    color: #ca3120;
+}
+
+.local-fredkicommander .fka-results li {
+    padding: 0.25rem 0;
+}
+
+.local-fredkicommander .fka-error,
+.local-fredkicommander .fka-failed {
+    color: #ca3120;
+    font-size: 0.875rem;
+}
+
+.local-fredkicommander .fka-ok {
+    color: #2f7a3a;
+}
+
+.local-fredkicommander .fka-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.local-fredkicommander .fka-pill {
+    border-radius: 2rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+}
+
+.local-fredkicommander .fka-status,
+.local-fredkicommander .fka-undone {
+    font-size: 0.875rem;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    margin: 0.85rem 1.25rem 1.1rem;
+    padding: 0.4rem 0.4rem 0.4rem 1rem;
+    border: 1px solid #d5d9e0;
+    border-radius: 1.5rem;
+    background: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.local-fredkicommander .fka-composer:focus-within {
+    border-color: var(--fka-primary);
+    box-shadow: 0 0 0 3px rgba(15, 108, 191, 0.15);
+}
+
+.local-fredkicommander .fka-input {
+    flex: 1;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: transparent;
+    padding: 0.45rem 0;
+    line-height: 1.5;
+    max-height: 160px;
+}
+
+.local-fredkicommander .fka-send {
+    flex: 0 0 auto;
+    width: 2.3rem;
+    height: 2.3rem;
+    border: 0;
+    border-radius: 50%;
+    background: var(--fka-primary);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s, transform 0.15s;
+}
+
+.local-fredkicommander .fka-send:hover:not(:disabled) {
+    transform: scale(1.06);
+}
+
+.local-fredkicommander .fka-send:disabled {
+    opacity: 0.35;
+}
+
+/* Inside the slide-in panel. */
+.local-fredkicommander.fka-embedded {
+    max-width: none;
+    margin: 0;
+    height: 100vh;
+}
+
+.local-fredkicommander.fka-embedded .fka-shell {
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.local-fredkicommander.fka-embedded .fka-messages {
+    padding: 1rem 0.9rem;
+}
+
+.local-fredkicommander.fka-embedded .fka-composer {
+    margin: 0.6rem 0.75rem 0.75rem;
+}
+
+.local-fredkicommander.fka-embedded .fka-empty-text {
+    font-size: 1.05rem;
+}
+
+@keyframes fka-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes fka-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes fka-bounce {
+    0%,
+    80%,
+    100% {
+        transform: translateY(0);
+        opacity: 0.5;
+    }
+    40% {
+        transform: translateY(-4px);
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .local-fredkicommander .fka-row,
+    .local-fredkicommander .fka-plan,
+    .local-fredkicommander .fka-empty,
+    .local-fredkicommander .fka-dots span {
+        animation: none;
+    }
+}
+
+.local-fredkicommander-quick {
+    position: fixed;
+    left: 1rem;
+    bottom: 1rem;
+    z-index: 1000;
+    width: 2.25rem;
+    height: 2.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    color: #6c757d;
+    opacity: 0.45;
+    transition: opacity 0.15s;
+}
+
+.local-fredkicommander-quick:hover,
+.local-fredkicommander-quick:focus {
+    opacity: 1;
+    color: #0f6cbf;
+    text-decoration: none;
+}
+
+.local-fredkicommander-quick .icon {
+    margin: 0;
+}
+
+@media print {
+    .local-fredkicommander-quick {
+        display: none;
+    }
+}
+
+.local-fredkicommander-quick.active {
+    opacity: 1;
+    color: #0f6cbf;
+}
+
+.local-fredkicommander-panel {
+    position: fixed;
+    left: 1rem;
+    bottom: 4rem;
+    z-index: 1050;
+    width: min(460px, calc(100vw - 2rem));
+    height: min(680px, calc(100vh - 6rem));
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #e6e8ec;
+    border-radius: 1.1rem;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 16px 40px rgba(16, 24, 40, 0.16);
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(1.25rem) scale(0.97);
+    transform-origin: bottom left;
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.3s;
+}
+
+.local-fredkicommander-panel.open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+}
+
+.local-fredkicommander-panel .fka-panel-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid #e6e8ec;
+    background: #fff;
+}
+
+.local-fredkicommander-panel .fka-panel-title {
+    font-weight: 600;
+    flex: 1;
+}
+
+.local-fredkicommander-panel .fka-panel-title sup {
+    font-size: 0.6em;
+}
+
+.local-fredkicommander-panel .fka-panel-full .icon {
+    margin: 0;
+}
+
+.local-fredkicommander-panel .fka-panel-close {
+    border: 0;
+    background: transparent;
+    font-size: 1.5rem;
+    line-height: 1;
+    color: #6c757d;
+    padding: 0 0.25rem;
+}
+
+.local-fredkicommander-panel .fka-panel-frame {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    display: none;
+}
+
+.local-fredkicommander-panel .fka-panel-frame.active {
+    display: block;
+}
+
+.local-fredkicommander-panel .fka-scope-tabs {
+    display: flex;
+    background: #f1f3f6;
+    border-radius: 1rem;
+    padding: 0.15rem;
+    overflow: hidden;
+}
+
+.local-fredkicommander-panel .fka-scope-tab {
+    border: 0;
+    border-radius: 1rem;
+    background: transparent;
+    font-size: 0.8rem;
+    padding: 0.15rem 0.7rem;
+    color: #495057;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.local-fredkicommander-panel .fka-scope-tab.active {
+    background: #0f6cbf;
+    color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .local-fredkicommander-panel,
+    .local-fredkicommander-panel.open {
+        transition: none;
+    }
+}
+
+@media print {
+    .local-fredkicommander-panel {
+        display: none;
+    }
+}
+

@@ -1,0 +1,65 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_fredkicommander/chat
+
+    FredKI® Commander chat.
+
+    Example context (json):
+    {
+        "contextid": 1,
+        "embedded": false,
+        "configured": true,
+        "intro": "What should I set up in Moodle for you?",
+        "scopelabel": "Website",
+        "logurl": "https://example.com/local/fredkicommander/log.php",
+        "settingsurl": ""
+    }
+}}
+<div class="local-fredkicommander{{#embedded}} fka-embedded{{/embedded}}" data-region="fredkicommander" data-contextid="{{contextid}}">
+    <div class="fka-shell">
+        {{^embedded}}
+        <div class="fka-header">
+            <div class="fka-avatar fka-avatar-md" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg></div>
+            <div class="fka-header-text">
+                <h2 class="fka-title">FredKI<sup>®</sup> {{#str}}commander, local_fredkicommander{{/str}}</h2>
+                <div class="fka-subtitle">{{scopelabel}}</div>
+            </div>
+            {{#logurl}}<a class="fka-loglink" href="{{logurl}}">{{#str}}logpage, local_fredkicommander{{/str}}</a>{{/logurl}}
+        </div>
+        {{/embedded}}
+        {{^configured}}
+            <div class="alert alert-warning fka-alert">
+                {{#str}}notconfigured, local_fredkicommander{{/str}}
+                {{#settingsurl}} <a href="{{settingsurl}}" target="_top">{{#str}}settings, local_fredkicommander{{/str}}</a>{{/settingsurl}}
+            </div>
+        {{/configured}}
+        <div class="fka-messages" data-region="messages" aria-live="polite">
+            <div class="fka-empty" data-region="empty">
+                <div class="fka-avatar fka-avatar-lg" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg></div>
+                <p class="fka-empty-text">{{intro}}</p>
+            </div>
+        </div>
+        <form class="fka-composer" data-region="form">
+            <label for="fka-input-{{uniqid}}" class="sr-only visually-hidden">{{#str}}instruction, local_fredkicommander{{/str}}</label>
+            <textarea id="fka-input-{{uniqid}}" class="fka-input" rows="1" data-region="input"></textarea>
+            <button type="submit" class="fka-send" data-action="send" title="{{#str}}send, local_fredkicommander{{/str}}" aria-label="{{#str}}send, local_fredkicommander{{/str}}">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z"/></svg>
+            </button>
+        </form>
+    </div>
+</div>
