@@ -60,12 +60,13 @@ class hook_callbacks {
                 if (has_capability('local/fredkicommander:use', $context)) {
                     $scopes['course'] = [new \moodle_url('/local/fredkicommander/index.php', ['contextid' => $context->id]),
                         get_string('quicklinkcourse', 'local_fredkicommander'),
-                        get_string('scopetabcourse', 'local_fredkicommander')];
+                        get_string('scopetabcourse', 'local_fredkicommander'), $context->id];
                 }
             }
             if (has_capability('local/fredkicommander:use', \context_system::instance())) {
                 $scopes['site'] = [new \moodle_url('/local/fredkicommander/index.php'),
-                    get_string('quicklinksite', 'local_fredkicommander'), get_string('scopetabsite', 'local_fredkicommander')];
+                    get_string('quicklinksite', 'local_fredkicommander'), get_string('scopetabsite', 'local_fredkicommander'),
+                    \context_system::instance()->id];
             }
         } catch (\Throwable $e) {
             return;
@@ -86,14 +87,18 @@ class hook_callbacks {
         $tabs = '';
         $frames = '';
         $first = true;
-        foreach ($scopes as $key => [$scopeurl, $scopelabel, $tablabel]) {
+        // One chat for all scopes: switching only changes where the next instruction applies, the chat stays.
+        foreach ($scopes as $key => [$scopeurl, $scopelabel, $tablabel, $scopecontextid]) {
             if (count($scopes) > 1) {
                 $tabs .= \html_writer::tag('button', $tablabel, ['type' => 'button',
                     'class' => 'fka-scope-tab' . ($first ? ' active' : ''), 'data-scope' => $key,
+                    'data-contextid' => $scopecontextid, 'data-label' => $scopelabel,
                     'data-full' => $scopeurl->out(false), 'aria-pressed' => $first ? 'true' : 'false']);
             }
-            $frames .= \html_writer::tag('iframe', '', ['data-src' => (new \moodle_url($scopeurl, ['embed' => 1]))->out(false),
-                'data-scope' => $key, 'title' => $scopelabel, 'class' => 'fka-panel-frame' . ($first ? ' active' : '')]);
+            if ($first) {
+                $frames = \html_writer::tag('iframe', '', ['data-src' => (new \moodle_url($scopeurl, ['embed' => 1]))->out(false),
+                    'title' => $scopelabel, 'class' => 'fka-panel-frame active']);
+            }
             $first = false;
         }
         $header = \html_writer::div(

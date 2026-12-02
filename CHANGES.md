@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.2 (2026-12-02)
+
+* Switching between "This course" and "Website" keeps the chat; a short line shows where the next instructions apply.
+* Administrators see the raw answer of the AI endpoint when it could not be used, to find configuration problems.
+
 ## 1.0.1 (2026-12-01)
 
 * Stable release.

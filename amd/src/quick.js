@@ -72,11 +72,24 @@ export const init = () => {
             const active = tab.dataset.scope === scope;
             tab.classList.toggle('active', active);
             tab.setAttribute('aria-pressed', active ? 'true' : 'false');
-            if (active && full) {
-                full.href = tab.dataset.full;
+            if (active) {
+                if (full) {
+                    full.href = tab.dataset.full;
+                }
+                // Same chat, new scope: tell the chat in the frame where the next instructions apply.
+                const frame = activeFrame();
+                const message = {
+                    type: 'local_fredkicommander_scope',
+                    contextid: parseInt(tab.dataset.contextid, 10),
+                    label: tab.dataset.label,
+                };
+                if (frame.getAttribute('src') && frame.contentWindow) {
+                    frame.contentWindow.postMessage(message, window.location.origin);
+                } else {
+                    frame.dataset.src = tab.dataset.full + (tab.dataset.full.indexOf('?') >= 0 ? '&' : '?') + 'embed=1';
+                }
             }
         });
-        frames.forEach((frame) => frame.classList.toggle('active', frame.dataset.scope === scope));
         load(activeFrame());
     };
 

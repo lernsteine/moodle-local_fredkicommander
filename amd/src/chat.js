@@ -25,7 +25,7 @@ import Ajax from "core/ajax";
 import Notification from "core/notification";
 import {getStrings} from "core/str";
 
-const KEYS = ['agenttimeout', 'thinking', 'planheading', 'execute', 'discard', 'undo', 'discarded', 'lookedup', 'executing',
+const KEYS = ['agenttimeout', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo', 'discarded', 'lookedup', 'executing',
     'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped'];
 const S = {};
 
@@ -259,6 +259,12 @@ export const init = async(config) => {
                 if (response.reply) {
                     addMessage('assistant', response.reply);
                 }
+                if (response.debug) {
+                    const details = el('details', 'fka-debug');
+                    details.appendChild(el('summary', '', S.rawanswer));
+                    details.appendChild(el('pre', '', response.debug));
+                    messages.appendChild(details);
+                }
                 const planText = response.steps.map((step) => step.index + '. ' + step.preview).join('\n');
                 remember('assistant', response.reply + (planText ? '\n' + S.planheading + '\n' + planText : ''));
                 if (response.executed) {
@@ -277,6 +283,21 @@ export const init = async(config) => {
                 input.focus();
             });
     };
+
+    window.addEventListener('message', (e) => {
+        if (e.origin !== window.location.origin || !e.data || e.data.type !== 'local_fredkicommander_scope') {
+            return;
+        }
+        const contextid = parseInt(e.data.contextid, 10);
+        if (!contextid || contextid === config.contextid) {
+            return;
+        }
+        config.contextid = contextid;
+        hideEmpty();
+        messages.appendChild(el('div', 'fka-divider', S.scopeswitched + ' ' + (e.data.label || '')));
+        scroll();
+        input.focus();
+    });
 
     form.addEventListener('submit', (e) => {
         e.preventDefault();

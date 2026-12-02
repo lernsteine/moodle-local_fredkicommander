@@ -115,7 +115,8 @@ class agent {
         if ($reply === '' && !$steps) {
             $reply = get_string('emptyreply', 'local_fredkicommander');
         }
-        return ['reply' => $reply, 'steps' => $steps, 'plan' => $plan, 'reads' => $reads];
+        return ['reply' => $reply, 'steps' => $steps, 'plan' => $plan, 'reads' => $reads,
+            'valid' => !empty($answer['valid']), 'raw' => $raw];
     }
 
     /**

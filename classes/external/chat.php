@@ -80,6 +80,14 @@ class chat extends external_api {
             $results = plan::execute($context, $answer['plan']);
             $executed = true;
         }
+        // For admins: show what the agent really sent when the answer could not be used.
+        $debug = '';
+        if (!$answer['valid'] && has_capability('local/fredkicommander:viewlog', \context_system::instance())) {
+            $debug = \core_text::substr((string)$answer['raw'], 0, 3000);
+            if ($debug === '') {
+                $debug = '(empty)';
+            }
+        }
         return [
             'reply' => $answer['reply'],
             'reads' => $answer['reads'],
@@ -87,6 +95,7 @@ class chat extends external_api {
             'plan' => json_encode($answer['plan'], JSON_UNESCAPED_UNICODE),
             'executed' => $executed,
             'results' => $results,
+            'debug' => $debug,
         ];
     }
 
@@ -108,6 +117,7 @@ class chat extends external_api {
             ])),
             'plan' => new external_value(PARAM_RAW, 'JSON plan to confirm'),
             'executed' => new external_value(PARAM_BOOL, 'plan was carried out right away'),
+            'debug' => new external_value(PARAM_RAW, 'raw answer of the agent, only for admins and only if unusable'),
             'results' => new external_multiple_structure(new external_single_structure([
                 'index' => new external_value(PARAM_INT, 'step number'),
                 'tool' => new external_value(PARAM_ALPHANUMEXT, 'tool'),
