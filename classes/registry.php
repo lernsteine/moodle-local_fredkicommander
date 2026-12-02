@@ -48,6 +48,17 @@ class registry {
         tool\create_user::class,
         tool\enrol_user::class,
         tool\unenrol_user::class,
+        tool\update_user::class,
+        tool\role_assignment::class,
+        tool\list_cohorts::class,
+        tool\create_cohort::class,
+        tool\cohort_member::class,
+        tool\enrol_cohort::class,
+        tool\update_category::class,
+        tool\set_enrol_method::class,
+        tool\create_group::class,
+        tool\group_member::class,
+        tool\set_activity_visibility::class,
     ];
 
     /**

@@ -45,10 +45,16 @@ herself, and in a course chat it can only change that course.
 | course_overview | read | site, course |
 | create_category, create_course | write | site |
 | update_course, add_section, update_section | write | site, course |
-| add_activity (label, page, url), add_block | write | site, course |
+| add_activity (label, page, url, forum, assign), add_block | write | site, course |
 | find_users | read | site, course (participants) |
 | create_user | write | site |
 | enrol_user, unenrol_user | write | site, course |
+| update_user (incl. suspend), role_assignment | write | site |
+| list_cohorts | read | site, course |
+| create_cohort, cohort_member | write | site |
+| enrol_cohort, set_enrol_method | write | site, course |
+| update_category | write | site |
+| create_group, group_member, set_activity_visibility | write | site, course |
 
 A new tool is one class in `classes/tool/` plus an entry in `classes/registry.php`.
 

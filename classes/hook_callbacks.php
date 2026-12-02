@@ -84,23 +84,9 @@ class hook_callbacks {
             'aria-controls' => 'local-fredkicommander-panel']
         );
 
-        $tabs = '';
-        $frames = '';
-        $first = true;
-        // One chat for all scopes: switching only changes where the next instruction applies, the chat stays.
-        foreach ($scopes as $key => [$scopeurl, $scopelabel, $tablabel, $scopecontextid]) {
-            if (count($scopes) > 1) {
-                $tabs .= \html_writer::tag('button', $tablabel, ['type' => 'button',
-                    'class' => 'fka-scope-tab' . ($first ? ' active' : ''), 'data-scope' => $key,
-                    'data-contextid' => $scopecontextid, 'data-label' => $tablabel,
-                    'data-full' => $scopeurl->out(false), 'aria-pressed' => $first ? 'true' : 'false']);
-            }
-            if ($first) {
-                $frames = \html_writer::tag('iframe', '', ['data-src' => (new \moodle_url($scopeurl, ['embed' => 1]))->out(false),
-                    'title' => $scopelabel, 'class' => 'fka-panel-frame active']);
-            }
-            $first = false;
-        }
+        $frames = \html_writer::tag('iframe', '', ['data-src' => (new \moodle_url($url, ['embed' => 1]))->out(false),
+            'title' => $label, 'class' => 'fka-panel-frame active']);
+
         // Administrators get a direct link to the settings of the plugin.
         $settingslink = '';
         if (has_capability('moodle/site:config', \context_system::instance())) {
@@ -112,7 +98,6 @@ class hook_callbacks {
         }
         $header = \html_writer::div(
             \html_writer::span('FredKI<sup>®</sup> ' . get_string('commander', 'local_fredkicommander'), 'fka-panel-title') .
-            ($tabs ? \html_writer::div($tabs, 'fka-scope-tabs', ['role' => 'group']) : '') .
             \html_writer::link(
                 $url,
                 $OUTPUT->pix_icon('i/externallink', get_string('openfull', 'local_fredkicommander')),

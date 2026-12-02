@@ -26,6 +26,11 @@
         "configured": true,
         "intro": "What should I set up in Moodle for you?",
         "scopelabel": "Website",
+        "hasscopes": true,
+        "scopes": [
+            {"contextid": 2, "label": "This course", "divider": "Course A", "active": true},
+            {"contextid": 1, "label": "Website", "divider": "Website", "active": false}
+        ],
         "logurl": "https://example.com/local/fredkicommander/log.php",
         "settingsurl": ""
     }
@@ -59,6 +64,17 @@
                 <p class="fka-empty-text">{{intro}}</p>
             </div>
         </div>
+        {{#hasscopes}}
+        <div class="fka-scopebar">
+            <div class="fka-scope-tabs" role="group">
+                {{#scopes}}
+                <button type="button" class="fka-scope-tab{{#active}} active{{/active}}" data-action="scope"
+                    data-contextid="{{contextid}}" data-label="{{divider}}"
+                    aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}">{{label}}</button>
+                {{/scopes}}
+            </div>
+        </div>
+        {{/hasscopes}}
         <form class="fka-composer" data-region="form">
             <label for="fka-input-{{uniqid}}" class="sr-only visually-hidden">{{#str}}instruction, local_fredkicommander{{/str}}</label>
             <textarea id="fka-input-{{uniqid}}" class="fka-input" rows="1" data-region="input"></textarea>

@@ -312,19 +312,25 @@ export const init = async(config) => {
             });
     };
 
-    window.addEventListener('message', (e) => {
-        if (e.origin !== window.location.origin || !e.data || e.data.type !== 'local_fredkicommander_scope') {
-            return;
-        }
-        const contextid = parseInt(e.data.contextid, 10);
+    const switchScope = (contextid, label) => {
+        contextid = parseInt(contextid, 10);
         if (!contextid || contextid === config.contextid) {
             return;
         }
         config.contextid = contextid;
+        root.querySelectorAll('[data-action="scope"]').forEach((tab) => {
+            const active = parseInt(tab.dataset.contextid, 10) === contextid;
+            tab.classList.toggle('active', active);
+            tab.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
         hideEmpty();
-        messages.appendChild(el('div', 'fka-divider', S.scopeswitched + ' ' + (e.data.label || '')));
+        messages.appendChild(el('div', 'fka-divider', S.scopeswitched + ' ' + (label || '')));
         scroll();
         input.focus();
+    };
+
+    root.querySelectorAll('[data-action="scope"]').forEach((tab) => {
+        tab.addEventListener('click', () => switchScope(tab.dataset.contextid, tab.dataset.label));
     });
 
     form.addEventListener('submit', (e) => {

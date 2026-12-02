@@ -27,7 +27,7 @@ use moodle_exception;
  */
 class add_activity extends base {
     /** Supported module types. */
-    const TYPES = ['label', 'page', 'url'];
+    const TYPES = ['label', 'page', 'url', 'forum', 'assign'];
 
     /**
      * Short English description of the tool for FredKI®.
@@ -35,8 +35,9 @@ class add_activity extends base {
      */
     public function description(): string {
         return 'Add content to a course section. type "label" = text and media area shown on the course page ' .
-            '(content = HTML), "page" = page with HTML content, "url" = link to a website (url required). ' .
-            'The result contains the course module id ("$N.cmid").';
+            '(content = HTML), "page" = page with HTML content, "url" = link to a website (url required), ' .
+            '"forum" = discussion forum (content = description), "assign" = assignment with online text and file ' .
+            'submission (content = description, duedate optional). The result contains the course module id ("$N.cmid").';
     }
 
     /**
@@ -47,11 +48,12 @@ class add_activity extends base {
         return [
             'courseid' => [PARAM_INT, true, 'course id'],
             'section' => [PARAM_INT, true, 'section number'],
-            'type' => [PARAM_ALPHA, true, 'label, page or url'],
+            'type' => [PARAM_ALPHA, true, 'label, page, url, forum or assign'],
             'name' => [PARAM_TEXT, false, 'name (required for page and url)'],
             'content' => [PARAM_CLEANHTML, false, 'HTML content (label, page) or description (url)'],
             'url' => [PARAM_URL, false, 'web address for type url'],
             'visible' => [PARAM_BOOL, false, '1 = visible (default), 0 = hidden'],
+            'duedate' => [PARAM_TEXT, false, 'due date for assign, YYYY-MM-DD or YYYY-MM-DD HH:MM'],
         ];
     }
 
@@ -141,7 +143,58 @@ class add_activity extends base {
         } else if ($args['type'] === 'url') {
             $info->externalurl = $args['url'];
             $info->display = RESOURCELIB_DISPLAY_AUTO;
-            $info->printintro = 1;
+            $info->printintro = 1;        } else if ($args['type'] === 'forum') {
+            $info->type = 'general';
+            $info->forcesubscribe = 0;
+            $info->trackingtype = 1;
+            $info->maxbytes = 0;
+            $info->maxattachments = 9;
+            $info->displaywordcount = 0;
+            $info->rsstype = 0;
+            $info->rssarticles = 0;
+            $info->assessed = 0;
+            $info->scale = 0;
+            $info->grade_forum = 0;
+            $info->blockafter = 0;
+            $info->blockperiod = 0;
+            $info->warnafter = 0;
+            $info->duedate = 0;
+            $info->cutoffdate = 0;
+            $info->lockdiscussionafter = 0;
+        } else if ($args['type'] === 'assign') {
+            $info->alwaysshowdescription = 1;
+            $info->submissiondrafts = 0;
+            $info->requiresubmissionstatement = 0;
+            $info->sendnotifications = 0;
+            $info->sendlatenotifications = 0;
+            $info->sendstudentnotifications = 1;
+            $info->duedate = empty($args['duedate']) ? 0 : $this->parse_date($args['duedate']);
+            $info->cutoffdate = 0;
+            $info->gradingduedate = 0;
+            $info->allowsubmissionsfromdate = 0;
+            $info->grade = 100;
+            $info->teamsubmission = 0;
+            $info->requireallteammemberssubmit = 0;
+            $info->teamsubmissiongroupingid = 0;
+            $info->blindmarking = 0;
+            $info->hidegrader = 0;
+            $info->attemptreopenmethod = 'untilpass';
+            $info->maxattempts = 1;
+            $info->markingworkflow = 0;
+            $info->markingallocation = 0;
+            $info->markinganonymous = 0;
+            $info->preventsubmissionnotingroup = 0;
+            $info->activity = '';
+            $info->activityformat = FORMAT_HTML;
+            $info->timelimit = 0;
+            $info->submissionattachments = 0;
+            $info->assignsubmission_onlinetext_enabled = 1;
+            $info->assignsubmission_onlinetext_wordlimit = 0;
+            $info->assignsubmission_file_enabled = 1;
+            $info->assignsubmission_file_maxfiles = 1;
+            $info->assignsubmission_file_maxsizebytes = 0;
+            $info->assignsubmission_file_filetypes = '';
+            $info->assignfeedback_comments_enabled = 1;
         }
         $result = create_module($info);
         return [

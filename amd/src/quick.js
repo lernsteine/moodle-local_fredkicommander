@@ -32,8 +32,6 @@ export const init = () => {
     }
     panel.dataset.ready = '1';
     const frames = Array.from(panel.querySelectorAll('iframe'));
-    const tabs = Array.from(panel.querySelectorAll('.fka-scope-tab'));
-    const full = panel.querySelector('.fka-panel-full');
     const closebutton = panel.querySelector('.fka-panel-close');
 
     const activeFrame = () => frames.find((frame) => frame.classList.contains('active')) || frames[0];
@@ -67,32 +65,6 @@ export const init = () => {
         }
     };
 
-    const setScope = (scope) => {
-        tabs.forEach((tab) => {
-            const active = tab.dataset.scope === scope;
-            tab.classList.toggle('active', active);
-            tab.setAttribute('aria-pressed', active ? 'true' : 'false');
-            if (active) {
-                if (full) {
-                    full.href = tab.dataset.full;
-                }
-                // Same chat, new scope: tell the chat in the frame where the next instructions apply.
-                const frame = activeFrame();
-                const message = {
-                    type: 'local_fredkicommander_scope',
-                    contextid: parseInt(tab.dataset.contextid, 10),
-                    label: tab.dataset.label,
-                };
-                if (frame.getAttribute('src') && frame.contentWindow) {
-                    frame.contentWindow.postMessage(message, window.location.origin);
-                } else {
-                    frame.dataset.src = tab.dataset.full + (tab.dataset.full.indexOf('?') >= 0 ? '&' : '?') + 'embed=1';
-                }
-            }
-        });
-        load(activeFrame());
-    };
-
     button.addEventListener('click', (e) => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) {
             return; // Open as full page in a new tab.
@@ -100,7 +72,6 @@ export const init = () => {
         e.preventDefault();
         setOpen(!panel.classList.contains('open'));
     });
-    tabs.forEach((tab) => tab.addEventListener('click', () => setScope(tab.dataset.scope)));
     closebutton.addEventListener('click', () => setOpen(false));
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && panel.classList.contains('open')) {

@@ -58,6 +58,18 @@ if ($context->contextlevel == CONTEXT_COURSE) {
 }
 $context = \local_fredkicommander\chat_context::get($context->id);
 
+// In a course, users who may also change the whole site get a switch above the input field.
+$scopes = [];
+$syscontext = context_system::instance();
+if ($context->contextlevel == CONTEXT_COURSE && has_capability('local/fredkicommander:use', $syscontext)) {
+    $scopes = [
+        ['contextid' => $context->id, 'label' => get_string('scopetabcourse', 'local_fredkicommander'),
+            'divider' => format_string($course->fullname), 'active' => true],
+        ['contextid' => $syscontext->id, 'label' => get_string('scopetabsite', 'local_fredkicommander'),
+            'divider' => get_string('scopetabsite', 'local_fredkicommander'), 'active' => false],
+    ];
+}
+
 $PAGE->requires->js_call_amd('local_fredkicommander/chat', 'init', [['contextid' => $context->id]]);
 
 $data = [
@@ -66,6 +78,8 @@ $data = [
     'configured' => trim((string)get_config('local_fredkicommander', 'endpoint')) !== '',
     'intro' => $intro,
     'scopelabel' => $scopelabel,
+    'hasscopes' => !empty($scopes),
+    'scopes' => $scopes,
     'logurl' => has_capability('local/fredkicommander:viewlog', context_system::instance())
         ? (new moodle_url('/local/fredkicommander/log.php'))->out(false) : '',
     'settingsurl' => has_capability('moodle/site:config', context_system::instance())

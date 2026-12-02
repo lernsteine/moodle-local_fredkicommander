@@ -1,5 +1,13 @@
 # Changes
 
+## 1.1.0 (2026-12-02)
+
+* New tools: site-wide groups (cohorts: create, members, enrol into a course), change and suspend users,
+  site and category roles, change course categories, self enrolment and guest access, course groups and members,
+  show or hide activities, forum and assignment as new content types.
+* The switch between "This course" and "Website" sits above the input field.
+* Integration tests for all tools including undo.
+
 ## 1.0.5 (2026-12-02)
 
 * Direct link to the settings in the chat window and on the chat page (administrators only).

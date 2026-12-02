@@ -1,0 +1,220 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_fredkicommander;
+
+/**
+ * Integration tests: every tool runs in a real Moodle and can be undone.
+ *
+ * @package    local_fredkicommander
+ * @category   test
+ * @copyright  2026 LERNSTEINE® Ralf Hagemeister
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_fredkicommander\plan
+ * @covers     \local_fredkicommander\logger
+ */
+final class tools_test extends \advanced_testcase {
+
+    /**
+     * Runs a plan and checks that every step worked.
+     *
+     * @param \context $chat
+     * @param array $plan
+     * @return array results
+     */
+    protected function run_plan(\context $chat, array $plan): array {
+        $results = plan::execute($chat, $plan);
+        $this->assertCount(count($plan), $results);
+        foreach ($results as $result) {
+            $this->assertTrue($result['ok'], $result['tool'] . ': ' . $result['error']);
+        }
+        return $results;
+    }
+
+    /**
+     * Undoes all steps in reverse order.
+     *
+     * @param array $results
+     */
+    protected function undo_all(array $results): void {
+        foreach (array_reverse($results) as $result) {
+            if ($result['revertible']) {
+                logger::revert($result['logid']);
+            }
+        }
+    }
+
+    /**
+     * Settings and plugins.
+     */
+    public function test_settings_and_plugins(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $sys = \context_system::instance();
+        set_config('forcelogin', 0);
+        $results = $this->run_plan($sys, [
+            ['tool' => 'set_setting', 'args' => ['name' => 'forcelogin', 'value' => '1']],
+            ['tool' => 'toggle_plugin', 'args' => ['component' => 'mod_workshop', 'enabled' => false]],
+        ]);
+        $this->assertEquals(1, get_config('core', 'forcelogin'));
+        $this->assertFalse(in_array('workshop', \core_plugin_manager::instance()->get_enabled_plugins('mod') ?? []));
+        $this->undo_all($results);
+        $this->assertEquals(0, get_config('core', 'forcelogin'));
+        $this->assertTrue(in_array('workshop', \core_plugin_manager::instance()->get_enabled_plugins('mod') ?? []));
+    }
+
+    /**
+     * Categories, courses, sections, content, blocks and visibility.
+     */
+    public function test_course_building(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $sys = \context_system::instance();
+        $results = $this->run_plan($sys, [
+            ['tool' => 'create_category', 'args' => ['name' => 'Weiterbildung 2027']],
+            ['tool' => 'create_course', 'args' => ['fullname' => 'Onboarding', 'shortname' => 'onb27',
+                'categoryid' => '$1.id', 'numsections' => 3]],
+            ['tool' => 'add_section', 'args' => ['courseid' => '$2.id', 'name' => 'Extra']],
+            ['tool' => 'add_activity', 'args' => ['courseid' => '$2.id', 'section' => 1, 'type' => 'page',
+                'name' => 'Kursregeln', 'content' => '<p>Seid nett.</p>']],
+            ['tool' => 'add_activity', 'args' => ['courseid' => '$2.id', 'section' => 1, 'type' => 'forum',
+                'name' => 'Allgemeiner Austausch', 'content' => 'Hier ist Platz für Fragen.']],
+            ['tool' => 'add_activity', 'args' => ['courseid' => '$2.id', 'section' => 2, 'type' => 'assign',
+                'name' => 'Erste Aufgabe', 'content' => 'Beschreibe dich kurz.', 'duedate' => '2030-01-31']],
+            ['tool' => 'add_activity', 'args' => ['courseid' => '$2.id', 'section' => 0, 'type' => 'url',
+                'name' => 'FredKI', 'url' => 'https://fredki.com']],
+            ['tool' => 'set_activity_visibility', 'args' => ['cmid' => '$5.cmid', 'visible' => false]],
+            ['tool' => 'add_block', 'args' => ['courseid' => '$2.id', 'block' => 'calendar_upcoming']],
+            ['tool' => 'update_section', 'args' => ['courseid' => '$2.id', 'section' => 1, 'name' => 'Start']],
+            ['tool' => 'update_course', 'args' => ['courseid' => '$2.id', 'fullname' => 'Onboarding 2027']],
+        ]);
+        $course = $DB->get_record('course', ['shortname' => 'onb27'], '*', MUST_EXIST);
+        $this->assertEquals('Onboarding 2027', $course->fullname);
+        $this->assertTrue($DB->record_exists('forum', ['course' => $course->id, 'name' => 'Allgemeiner Austausch']));
+        $this->assertTrue($DB->record_exists('assign', ['course' => $course->id, 'name' => 'Erste Aufgabe']));
+        $forum = $DB->get_record('forum', ['course' => $course->id, 'name' => 'Allgemeiner Austausch']);
+        $forumcm = get_coursemodule_from_instance('forum', $forum->id, $course->id);
+        $this->assertEquals(0, $forumcm->visible);
+        $this->undo_all($results);
+        $this->assertFalse($DB->record_exists('course', ['shortname' => 'onb27']));
+        $this->assertFalse($DB->record_exists('course_categories', ['name' => 'Weiterbildung 2027']));
+    }
+
+    /**
+     * Categories can be renamed, moved and hidden.
+     */
+    public function test_update_category(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $parent = $this->getDataGenerator()->create_category(['name' => 'Parent']);
+        $category = $this->getDataGenerator()->create_category(['name' => 'Child']);
+        $results = $this->run_plan(\context_system::instance(), [
+            ['tool' => 'update_category', 'args' => ['categoryid' => $category->id, 'name' => 'Renamed',
+                'parentid' => $parent->id, 'visible' => false]],
+        ]);
+        $updated = \core_course_category::get($category->id, MUST_EXIST, true);
+        $this->assertEquals('Renamed', $updated->name);
+        $this->assertEquals($parent->id, $updated->parent);
+        $this->assertEquals(0, $updated->visible);
+        $this->undo_all($results);
+        \core_course_category::reset_caches();
+        $restored = \core_course_category::get($category->id, MUST_EXIST, true);
+        $this->assertEquals('Child', $restored->name);
+        $this->assertEquals(0, $restored->parent);
+        $this->assertEquals(1, $restored->visible);
+    }
+
+    /**
+     * Users, roles, cohorts, enrolments and groups.
+     */
+    public function test_people(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $sink = $this->redirectEmails();
+        $sys = \context_system::instance();
+        $course = $this->getDataGenerator()->create_course();
+        $coursecontext = \context_course::instance($course->id);
+        $anna = $this->getDataGenerator()->create_user(['firstname' => 'Anna', 'city' => 'Bonn']);
+
+        $results = $this->run_plan($sys, [
+            ['tool' => 'create_user', 'args' => ['firstname' => 'Berta', 'lastname' => 'Beispiel',
+                'email' => 'berta@example.com']],
+            ['tool' => 'update_user', 'args' => ['userid' => $anna->id, 'city' => 'Köln', 'suspended' => true]],
+            ['tool' => 'role_assignment', 'args' => ['userid' => $anna->id, 'role' => 'manager']],
+            ['tool' => 'create_cohort', 'args' => ['name' => 'Team']],
+            ['tool' => 'cohort_member', 'args' => ['cohortid' => '$4.id', 'userid' => '$1.id']],
+            ['tool' => 'enrol_cohort', 'args' => ['courseid' => $course->id, 'cohortid' => '$4.id']],
+            ['tool' => 'enrol_user', 'args' => ['courseid' => $course->id, 'userid' => $anna->id, 'role' => 'editingteacher']],
+            ['tool' => 'set_enrol_method', 'args' => ['courseid' => $course->id, 'method' => 'self', 'enabled' => true,
+                'key' => 'geheim']],
+            ['tool' => 'create_group', 'args' => ['courseid' => $course->id, 'name' => 'Gruppe A']],
+            ['tool' => 'group_member', 'args' => ['courseid' => $course->id, 'groupid' => '$9.id', 'userid' => $anna->id]],
+        ]);
+        $sink->close();
+
+        $berta = $DB->get_record('user', ['email' => 'berta@example.com', 'deleted' => 0], '*', MUST_EXIST);
+        $annanow = $DB->get_record('user', ['id' => $anna->id]);
+        $this->assertEquals('Köln', $annanow->city);
+        $this->assertEquals(1, $annanow->suspended);
+        $this->assertTrue(user_has_role_assignment($anna->id, $DB->get_field('role', 'id', ['shortname' => 'manager']),
+            $sys->id));
+        $this->assertTrue(is_enrolled($coursecontext, $berta));
+        $self = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'self'], '*', MUST_EXIST);
+        $this->assertEquals(ENROL_INSTANCE_ENABLED, $self->status);
+        $this->assertEquals('geheim', $self->password);
+        $this->assertTrue($DB->record_exists('groups_members', ['userid' => $anna->id]));
+
+        $overview = plan::execute($sys, [['tool' => 'enrol_user', 'args' => ['courseid' => $course->id,
+            'userid' => $anna->id, 'role' => 'nosuchrole']]]);
+        $this->assertFalse($overview[0]['ok']);
+
+        $this->undo_all($results);
+        $annanow = $DB->get_record('user', ['id' => $anna->id]);
+        $this->assertEquals('Bonn', $annanow->city);
+        $this->assertEquals(0, $annanow->suspended);
+        $this->assertFalse($DB->record_exists('cohort', ['name' => 'Team']));
+        $this->assertFalse(is_enrolled($coursecontext, $anna));
+        $this->assertTrue($DB->record_exists('user', ['id' => $berta->id, 'deleted' => 1]));
+        $self = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'self'], '*', MUST_EXIST);
+        $this->assertEquals(ENROL_INSTANCE_DISABLED, $self->status);
+    }
+
+    /**
+     * A teacher in a course chat cannot change site settings or other courses.
+     */
+    public function test_course_chat_limits(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $other = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $chat = \context_course::instance($course->id);
+        $tools = registry::available($chat);
+        $this->assertArrayNotHasKey('set_setting', $tools);
+        $this->assertArrayNotHasKey('toggle_plugin', $tools);
+        $this->assertArrayHasKey('add_section', $tools);
+        // The course id is always the current course, whatever FredKI® says.
+        $results = plan::execute($chat, [['tool' => 'add_section', 'args' => ['courseid' => $other->id, 'name' => 'X']]]);
+        $this->assertTrue($results[0]['ok']);
+        $this->assertTrue($DB->record_exists('course_sections', ['course' => $course->id, 'name' => 'X']));
+        $this->assertFalse($DB->record_exists('course_sections', ['course' => $other->id, 'name' => 'X']));
+        $results = plan::execute($chat, [['tool' => 'set_setting', 'args' => ['name' => 'forcelogin', 'value' => '1']]]);
+        $this->assertFalse($results[0]['ok']);
+    }
+}
