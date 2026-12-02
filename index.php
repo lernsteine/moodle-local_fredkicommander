@@ -74,6 +74,8 @@ $PAGE->requires->js_call_amd('local_fredkicommander/chat', 'init', [
     ['contextid' => $context->id, 'userid' => (int)$USER->id],
 ]);
 
+$scopename = get_string($context->contextlevel == CONTEXT_COURSE ? 'scopetabcourse' : 'scopetabsite', 'local_fredkicommander');
+
 $data = [
     'contextid' => $context->id,
     'embedded' => $embed,
@@ -83,8 +85,7 @@ $data = [
     'hasscopes' => !empty($scopes),
     'scopes' => $scopes,
     // Without a switch the chat still shows where it works.
-    'scopename' => get_string($context->contextlevel == CONTEXT_COURSE ? 'scopetabcourse' : 'scopetabsite',
-        'local_fredkicommander'),
+    'scopename' => $scopename,
     'logurl' => has_capability('local/fredkicommander:viewlog', context_system::instance())
         ? (new moodle_url('/local/fredkicommander/log.php'))->out(false) : '',
     'settingsurl' => has_capability('moodle/site:config', context_system::instance())
