@@ -130,6 +130,7 @@ class add_activity extends base {
             'section' => $args['section'],
             'visible' => $args['visible'] ?? 1,
             'name' => $args['name'] ?? '',
+            'cmidnumber' => '',
             'introeditor' => ['text' => $args['type'] === 'page' ? '' : $content, 'format' => FORMAT_HTML,
                 'itemid' => file_get_unused_draft_itemid()],
         ];

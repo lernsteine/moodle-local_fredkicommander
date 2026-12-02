@@ -213,7 +213,7 @@ final class tools_test extends \advanced_testcase {
         $this->assertArrayHasKey('add_section', $tools);
         // The course id is always the current course, whatever FredKI® says.
         $results = plan::execute($chat, [['tool' => 'add_section', 'args' => ['courseid' => $other->id, 'name' => 'X']]]);
-        $this->assertTrue($results[0]['ok']);
+        $this->assertTrue($results[0]['ok'], $results[0]['error']);
         $this->assertTrue($DB->record_exists('course_sections', ['course' => $course->id, 'name' => 'X']));
         $this->assertFalse($DB->record_exists('course_sections', ['course' => $other->id, 'name' => 'X']));
         $results = plan::execute($chat, [['tool' => 'set_setting', 'args' => ['name' => 'forcelogin', 'value' => '1']]]);

@@ -149,7 +149,11 @@ class update_user extends base {
         require_once($CFG->dirroot . '/user/lib.php');
         user_update_user((object)(['id' => $user->id] + $changes), false, true);
         if (!empty($changes['suspended'])) {
-            \core\session\manager::kill_user_sessions($user->id);
+            if (method_exists(\core\session\manager::class, 'destroy_user_sessions')) {
+                \core\session\manager::destroy_user_sessions($user->id);
+            } else {
+                \core\session\manager::kill_user_sessions($user->id);
+            }
         }
     }
 
