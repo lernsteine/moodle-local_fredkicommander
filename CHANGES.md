@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.3 (2026-12-02)
+
+* The conversation so far is part of each request, so FredKI® remembers earlier messages also with endpoints
+  that only read the last message (e.g. MaxKB applications).
+* Hints for course sections ("first section" = section 1) and for finishing a request after a question.
+
 ## 1.1.2 (2026-12-02)
 
 * Technical errors of the AI model (HTTP 5xx) are retried once automatically and explained clearly.
