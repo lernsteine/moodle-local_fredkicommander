@@ -26,7 +26,7 @@ import Notification from "core/notification";
 import {getStrings} from "core/str";
 
 const KEYS = [
-    'agenttimeout', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo',
+    'agenttimeout', 'errordetails', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo',
     'discarded', 'lookedup', 'executing', 'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped',
 ];
 const S = {};
@@ -239,6 +239,32 @@ export const init = async(config) => {
         scroll();
     };
 
+    const plainText = (html) => {
+        const box = document.createElement('div');
+        box.innerHTML = String(html || '');
+        return (box.textContent || '').trim();
+    };
+
+    const showError = (error) => {
+        const message = plainText(error && (error.message || error.error));
+        addMessage('assistant', message || S.agenttimeout);
+        // Technical details help to find the cause (e.g. a timeout of the web server).
+        const details = el('details', 'fka-debug');
+        details.appendChild(el('summary', '', S.errordetails));
+        const info = {};
+        ['errorcode', 'message', 'error', 'exception', 'debuginfo', 'backtrace', 'status', 'statusText'].forEach((key) => {
+            if (error && error[key] !== undefined && error[key] !== '') {
+                info[key] = error[key];
+            }
+        });
+        if (!Object.keys(info).length) {
+            info.error = String(error);
+        }
+        details.appendChild(el('pre', '', JSON.stringify(info, null, 2)));
+        messages.appendChild(details);
+        scroll();
+    };
+
     const send = (text) => {
         if (busy || !text.trim()) {
             return;
@@ -278,7 +304,7 @@ export const init = async(config) => {
             })
             .catch((error) => {
                 thinking.remove();
-                addMessage('assistant', (error && (error.message || error.error)) || S.agenttimeout);
+                showError(error);
             })
             .finally(() => {
                 setBusy(false);

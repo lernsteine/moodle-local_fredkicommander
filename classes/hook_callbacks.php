@@ -92,7 +92,7 @@ class hook_callbacks {
             if (count($scopes) > 1) {
                 $tabs .= \html_writer::tag('button', $tablabel, ['type' => 'button',
                     'class' => 'fka-scope-tab' . ($first ? ' active' : ''), 'data-scope' => $key,
-                    'data-contextid' => $scopecontextid, 'data-label' => $scopelabel,
+                    'data-contextid' => $scopecontextid, 'data-label' => $tablabel,
                     'data-full' => $scopeurl->out(false), 'aria-pressed' => $first ? 'true' : 'false']);
             }
             if ($first) {

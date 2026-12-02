@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.3 (2026-12-02)
+
+* Errors of the request are shown as readable text with technical details.
+* The scope switch shows "Website" or the course name.
+
 ## 1.0.2 (2026-12-02)
 
 * Switching between "This course" and "Website" keeps the chat; a short line shows where the next instructions apply.
