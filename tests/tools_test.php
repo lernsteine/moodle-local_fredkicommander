@@ -162,8 +162,11 @@ final class tools_test extends \advanced_testcase {
         ]);
         $byname = function (string $name): array {
             global $DB;
-            return $DB->get_records_select('event', $DB->sql_compare_text('name') . ' = ' . $DB->sql_compare_text(':name'),
-                ['name' => $name]);
+            return $DB->get_records_select(
+                'event',
+                $DB->sql_compare_text('name') . ' = ' . $DB->sql_compare_text(':name'),
+                ['name' => $name]
+            );
         };
         $site = $byname('Sommerfest');
         $this->assertCount(1, $site);
