@@ -33,7 +33,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      */
     public function test_get_metadata(): void {
         $collection = provider::get_metadata(new collection('local_fredkicommander'));
-        $this->assertCount(2, $collection->get_collection());
+        $this->assertCount(3, $collection->get_collection());
     }
 
     /**
@@ -46,6 +46,8 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $context = \context_system::instance();
         $DB->insert_record('local_fredkicommander_log', (object)['userid' => $user->id, 'contextid' => $context->id,
             'tool' => 'set_setting', 'args' => '{}', 'summary' => 'Test', 'status' => 'done', 'timecreated' => time()]);
+        $DB->insert_record('local_fredkicommander_conv', (object)['userid' => $user->id, 'contextid' => $context->id,
+            'title' => 'Test', 'data' => '{"entries":[]}', 'timecreated' => time(), 'timemodified' => time()]);
         $contextlist = provider::get_contexts_for_userid($user->id);
         $this->assertCount(1, $contextlist);
         provider::delete_data_for_user(new \core_privacy\local\request\approved_contextlist(
@@ -54,5 +56,6 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
             [$context->id]
         ));
         $this->assertFalse($DB->record_exists('local_fredkicommander_log', ['userid' => $user->id]));
+        $this->assertFalse($DB->record_exists('local_fredkicommander_conv', ['userid' => $user->id]));
     }
 }

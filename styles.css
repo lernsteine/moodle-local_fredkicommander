@@ -9,6 +9,7 @@
 }
 
 .local-fredkicommander .fka-shell {
+    position: relative;
     display: flex;
     flex-direction: column;
     background: #fff;
@@ -327,8 +328,30 @@
     margin: 0.6rem 1.25rem -0.35rem;
 }
 
-.local-fredkicommander .fka-newchat {
+.local-fredkicommander .fka-historybutton {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
     margin-right: auto;
+    border: 0;
+    background: transparent;
+    font-size: 0.8rem;
+    padding: 0.15rem 0.25rem;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-historybutton:hover,
+.local-fredkicommander .fka-historybutton:focus,
+.local-fredkicommander .fka-historybutton[aria-expanded="true"] {
+    color: var(--fka-primary);
+}
+
+.local-fredkicommander .fka-historybutton + .fka-newchat {
+    margin-right: auto;
+    margin-left: -0.25rem;
+}
+
+.local-fredkicommander .fka-newchat {
     border: 0;
     background: transparent;
     font-size: 0.8rem;
@@ -639,3 +662,153 @@
     }
 }
 
+
+/* Chat history (Chronik). */
+.local-fredkicommander .fka-history {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    width: 270px;
+    max-width: 85%;
+    background: #fff;
+    border-right: 1px solid var(--fka-border);
+    box-shadow: 8px 0 24px rgba(16, 24, 40, 0.08);
+    animation: fka-slidein 0.2s ease-out;
+}
+
+.local-fredkicommander .fka-history[hidden] {
+    display: none;
+}
+
+@keyframes fka-slidein {
+    from {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.local-fredkicommander .fka-history-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 0.9rem 0.5rem;
+}
+
+.local-fredkicommander .fka-history-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.local-fredkicommander .fka-history-close {
+    border: 0;
+    background: transparent;
+    font-size: 1.3rem;
+    line-height: 1;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-history-new {
+    margin: 0 0.75rem 0.5rem;
+    border: 1px solid var(--fka-border);
+    border-radius: 0.75rem;
+    background: #fff;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.85rem;
+    text-align: left;
+}
+
+.local-fredkicommander .fka-history-new:hover,
+.local-fredkicommander .fka-history-new:focus {
+    border-color: var(--fka-primary);
+    color: var(--fka-primary);
+}
+
+.local-fredkicommander .fka-history-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0 0.5rem 0.75rem;
+}
+
+.local-fredkicommander .fka-history-item {
+    display: flex;
+    align-items: center;
+    border-radius: 0.6rem;
+}
+
+.local-fredkicommander .fka-history-item:hover,
+.local-fredkicommander .fka-history-item.active {
+    background: #f1f3f6;
+}
+
+.local-fredkicommander .fka-history-open {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: 0.45rem 0.5rem;
+    text-align: left;
+}
+
+.local-fredkicommander .fka-history-name {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.85rem;
+}
+
+.local-fredkicommander .fka-history-date {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-history-delete {
+    border: 0;
+    background: transparent;
+    padding: 0.25rem 0.5rem;
+    color: var(--fka-muted);
+    opacity: 0;
+}
+
+.local-fredkicommander .fka-history-item:hover .fka-history-delete,
+.local-fredkicommander .fka-history-delete:focus {
+    opacity: 1;
+}
+
+.local-fredkicommander .fka-history-delete:hover {
+    color: #b42318;
+}
+
+.local-fredkicommander .fka-history-empty {
+    padding: 0 1rem;
+    font-size: 0.85rem;
+    color: var(--fka-muted);
+}
+
+/* On the full page with enough space the history stays open beside the chat. */
+.local-fredkicommander .fka-shell.fka-docked > .fka-history {
+    box-shadow: none;
+    animation: none;
+}
+
+.local-fredkicommander .fka-shell.fka-docked > :not(.fka-history) {
+    margin-left: 270px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .local-fredkicommander .fka-history {
+        animation: none;
+    }
+}

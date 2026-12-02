@@ -49,6 +49,12 @@ class provider implements
             'summary' => 'privacy:metadata:log:summary',
             'timecreated' => 'privacy:metadata:log:timecreated',
         ], 'privacy:metadata:log');
+        $collection->add_database_table('local_fredkicommander_conv', [
+            'userid' => 'privacy:metadata:conv:userid',
+            'title' => 'privacy:metadata:conv:title',
+            'data' => 'privacy:metadata:conv:data',
+            'timemodified' => 'privacy:metadata:conv:timemodified',
+        ], 'privacy:metadata:conv');
         $collection->add_external_location_link('fredki', [
             'message' => 'privacy:metadata:fredki:message',
             'history' => 'privacy:metadata:fredki:history',
@@ -69,6 +75,10 @@ class provider implements
             'SELECT DISTINCT contextid FROM {local_fredkicommander_log} WHERE userid = :userid',
             ['userid' => $userid]
         );
+        $contextlist->add_from_sql(
+            'SELECT DISTINCT contextid FROM {local_fredkicommander_conv} WHERE userid = :userid',
+            ['userid' => $userid]
+        );
         return $contextlist;
     }
 
@@ -83,6 +93,11 @@ class provider implements
             'SELECT userid FROM {local_fredkicommander_log} WHERE contextid = :contextid',
             ['contextid' => $userlist->get_context()->id]
         );
+        $userlist->add_from_sql(
+            'userid',
+            'SELECT userid FROM {local_fredkicommander_conv} WHERE contextid = :contextid',
+            ['contextid' => $userlist->get_context()->id]
+        );
     }
 
     /**
@@ -94,18 +109,23 @@ class provider implements
         global $DB;
         $userid = $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
-            $records = $DB->get_records('local_fredkicommander_log', ['userid' => $userid, 'contextid' => $context->id], 'id');
-            if (!$records) {
-                continue;
-            }
+            $params = ['userid' => $userid, 'contextid' => $context->id];
             $data = [];
-            foreach ($records as $r) {
+            foreach ($DB->get_records('local_fredkicommander_log', $params, 'id') as $r) {
                 $data[] = ['tool' => $r->tool, 'args' => $r->args, 'summary' => $r->summary, 'status' => $r->status,
                     'error' => $r->error, 'timecreated' => transform::datetime($r->timecreated)];
             }
+            $chats = [];
+            foreach ($DB->get_records('local_fredkicommander_conv', $params, 'id') as $r) {
+                $chats[] = ['title' => $r->title, 'data' => $r->data, 'timecreated' => transform::datetime($r->timecreated),
+                    'timemodified' => transform::datetime($r->timemodified)];
+            }
+            if (!$data && !$chats) {
+                continue;
+            }
             writer::with_context($context)->export_data(
                 [get_string('pluginname', 'local_fredkicommander')],
-                (object)['changes' => $data]
+                (object)['changes' => $data, 'conversations' => $chats]
             );
         }
     }
@@ -118,6 +138,7 @@ class provider implements
     public static function delete_data_for_all_users_in_context(\context $context) {
         global $DB;
         $DB->delete_records('local_fredkicommander_log', ['contextid' => $context->id]);
+        $DB->delete_records('local_fredkicommander_conv', ['contextid' => $context->id]);
     }
 
     /**
@@ -130,6 +151,7 @@ class provider implements
         $userid = $contextlist->get_user()->id;
         foreach ($contextlist->get_contexts() as $context) {
             $DB->delete_records('local_fredkicommander_log', ['userid' => $userid, 'contextid' => $context->id]);
+            $DB->delete_records('local_fredkicommander_conv', ['userid' => $userid, 'contextid' => $context->id]);
         }
     }
 
@@ -144,5 +166,6 @@ class provider implements
         [$insql, $params] = $DB->get_in_or_equal($userlist->get_userids(), SQL_PARAMS_NAMED);
         $params['contextid'] = $context->id;
         $DB->delete_records_select('local_fredkicommander_log', "contextid = :contextid AND userid $insql", $params);
+        $DB->delete_records_select('local_fredkicommander_conv', "contextid = :contextid AND userid $insql", $params);
     }
 }

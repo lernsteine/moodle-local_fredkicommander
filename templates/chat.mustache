@@ -58,6 +58,15 @@
                 </div>
             </div>
         {{/configured}}
+        <aside class="fka-history" data-region="history" hidden aria-label="{{#str}}history, local_fredkicommander{{/str}}">
+            <div class="fka-history-head">
+                <span class="fka-history-title">{{#str}}history, local_fredkicommander{{/str}}</span>
+                <button type="button" class="fka-history-close" data-action="closehistory" title="{{#str}}closehistory, local_fredkicommander{{/str}}" aria-label="{{#str}}closehistory, local_fredkicommander{{/str}}">&times;</button>
+            </div>
+            <button type="button" class="fka-history-new" data-action="newchat">+ {{#str}}newchat, local_fredkicommander{{/str}}</button>
+            <ul class="fka-history-list" data-region="historylist"></ul>
+            <p class="fka-history-empty" data-region="historyempty" hidden>{{#str}}historyempty, local_fredkicommander{{/str}}</p>
+        </aside>
         <div class="fka-messages" data-region="messages" aria-live="polite">
             <div class="fka-empty" data-region="empty">
                 <div class="fka-avatar fka-avatar-lg" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg></div>
@@ -65,6 +74,10 @@
             </div>
         </div>
         <div class="fka-scopebar">
+            <button type="button" class="fka-historybutton" data-action="togglehistory" aria-expanded="false" title="{{#str}}history, local_fredkicommander{{/str}}">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.25 2.52.77-1.28-3.52-2.09V8z"/></svg>
+                <span>{{#str}}history, local_fredkicommander{{/str}}</span>
+            </button>
             <button type="button" class="fka-newchat" data-action="newchat" hidden>{{#str}}newchat, local_fredkicommander{{/str}}</button>
             {{#hasscopes}}
             <div class="fka-scope-tabs" role="group">

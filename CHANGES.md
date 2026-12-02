@@ -1,5 +1,11 @@
 # Changes
 
+## 1.4.0 (2026-12-02)
+
+- History (Chronik): conversations are saved per user and per place (site or course) and can be opened again
+  from a side bar. Up to 50 conversations are kept; each can be deleted. Included in the privacy export.
+- After opening the chat in full size or reloading the page, the open conversation and the typed text are back.
+
 ## 1.3.1 (2026-12-02)
 
 - The conversation and the text being typed are kept in the browser for 12 hours, so they survive opening the

@@ -28,9 +28,8 @@ import {getStrings} from "core/str";
 const KEYS = [
     'agenttimeout', 'errordetails', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo',
     'discarded', 'lookedup', 'executing', 'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped',
+    'deleteconversation', 'conversationtoolarge',
 ];
-/** How long a conversation is kept in the browser (12 hours). */
-const KEEP = 12 * 60 * 60 * 1000;
 const S = {};
 
 /**
@@ -53,10 +52,22 @@ const el = (tag, className, text) => {
 };
 
 /**
+ * Calls a web service function.
+ *
+ * @param {String} methodname
+ * @param {Object} args
+ * @returns {Promise}
+ */
+const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}])[0]);
+
+/**
  * Starts the chat.
  *
+ * Everything shown in the chat is kept as a list of entries. The entries are saved in the history (Chronik) on
+ * the server and drawn again when a conversation is opened, e.g. after opening the chat in full size.
+ *
  * @param {Object} config
- * @param {Number} config.contextid
+ * @param {Number} config.contextid context where the chat was opened
  * @param {Number} config.userid
  */
 export const init = async(config) => {
@@ -69,66 +80,115 @@ export const init = async(config) => {
         S[key] = strings[i];
     });
 
+    const homecontextid = config.contextid;
+    const shell = root.querySelector('.fka-shell');
     const messages = root.querySelector('[data-region="messages"]');
     const form = root.querySelector('[data-region="form"]');
     const input = root.querySelector('[data-region="input"]');
     const sendbutton = root.querySelector('[data-action="send"]');
-    const history = [];
-    let busy = false;
+    const empty = root.querySelector('[data-region="empty"]');
+    const historypanel = root.querySelector('[data-region="history"]');
+    const historylist = root.querySelector('[data-region="historylist"]');
+    const historyempty = root.querySelector('[data-region="historyempty"]');
+    const historybutton = root.querySelector('[data-action="togglehistory"]');
+    const embedded = root.classList.contains('fka-embedded');
 
-    // The conversation is kept in the browser, so it survives opening the chat in full size or reloading the page.
-    const storekey = 'local_fredkicommander_' + (config.userid || 0) + '_' + config.contextid;
+    let history = [];
+    let entries = [];
+    let conversationid = 0;
+    let busy = false;
+    let savetimer = null;
+
+    // The open conversation and the text being typed are remembered in the browser, so they survive opening the
+    // chat in full size or reloading the page. The conversation itself is stored on the server.
+    const statekey = 'local_fredkicommander_' + (config.userid || 0) + '_' + homecontextid;
     const storage = (() => {
         try {
-            const test = '__fka';
-            window.localStorage.setItem(test, test);
-            window.localStorage.removeItem(test);
+            window.localStorage.setItem('__fka', '1');
+            window.localStorage.removeItem('__fka');
             return window.localStorage;
         } catch (e) {
             return null;
         }
     })();
-    const newchat = root.querySelector('[data-action="newchat"]');
-    let restoring = false;
+    const readState = () => {
+        try {
+            return JSON.parse((storage && storage.getItem(statekey)) || '{}') || {};
+        } catch (e) {
+            return {};
+        }
+    };
+    const writeState = () => {
+        if (!storage) {
+            return;
+        }
+        try {
+            storage.setItem(statekey, JSON.stringify({id: conversationid, draft: input.value, time: Date.now()}));
+        } catch (e) {
+            // Not allowed or full: the chat still works.
+        }
+    };
 
     const scroll = () => {
         messages.scrollTop = messages.scrollHeight;
     };
 
-    const empty = root.querySelector('[data-region="empty"]');
+    const updateNewChat = () => {
+        root.querySelectorAll('.fka-scopebar [data-action="newchat"]').forEach((button) => {
+            button.hidden = entries.length === 0;
+        });
+    };
+
+    const clearMessages = () => {
+        messages.replaceChildren();
+        if (empty) {
+            messages.appendChild(empty);
+        }
+    };
 
     const hideEmpty = () => {
-        if (empty) {
+        if (empty && empty.parentNode) {
             empty.remove();
         }
     };
 
+    // Saving -----------------------------------------------------------------------------------------------------
+
+    const saveNow = () => {
+        savetimer = null;
+        if (!entries.length) {
+            return Promise.resolve();
+        }
+        const data = JSON.stringify({entries, history, contextid: config.contextid});
+        return call('local_fredkicommander_history', {action: 'save', contextid: homecontextid, id: conversationid, data})
+            .then((response) => {
+                conversationid = response.id;
+                writeState();
+                if (!historypanel.hidden) {
+                    loadList();
+                }
+                return response;
+            })
+            .catch(() => {
+                // The history is a convenience; the chat keeps working without it.
+            });
+    };
     const save = () => {
-        if (!storage || restoring) {
-            return;
+        updateNewChat();
+        if (savetimer) {
+            clearTimeout(savetimer);
         }
-        const hasmessages = !messages.querySelector('[data-region="empty"]') && messages.children.length > 0;
-        if (newchat) {
-            newchat.hidden = !hasmessages;
-        }
-        try {
-            if (!hasmessages && !input.value) {
-                storage.removeItem(storekey);
-                return;
-            }
-            const copy = messages.cloneNode(true);
-            copy.querySelectorAll('.fka-typing, .fka-actions').forEach((node) => node.remove());
-            storage.setItem(storekey, JSON.stringify({
-                time: Date.now(),
-                html: hasmessages ? copy.innerHTML : '',
-                history,
-                draft: input.value,
-                contextid: config.contextid,
-            }));
-        } catch (e) {
-            // Storage full or not allowed: the chat still works, it is just not kept.
+        savetimer = setTimeout(saveNow, 600);
+    };
+
+    const remember = (role, content) => {
+        history.push({role, content});
+        while (history.length > 12) {
+            history.shift();
         }
     };
+
+    // Drawing ----------------------------------------------------------------------------------------------------
 
     const ICON = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">' +
         '<path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z' +
@@ -139,8 +199,7 @@ export const init = async(config) => {
         return node;
     };
 
-    const addMessage = (role, text) => {
-        hideEmpty();
+    const drawMessage = (role, text) => {
         const row = el('div', 'fka-row fka-row-' + role);
         if (role === 'assistant') {
             row.appendChild(avatar());
@@ -149,9 +208,165 @@ export const init = async(config) => {
         box.appendChild(el('span', 'sr-only visually-hidden', (role === 'user' ? S.you : S.fredki) + ': '));
         box.appendChild(el('div', 'fka-text', text));
         row.appendChild(box);
-        messages.appendChild(row);
-        scroll();
         return row;
+    };
+
+    const drawDetails = (summary, text) => {
+        const details = el('details', 'fka-debug');
+        details.appendChild(el('summary', '', summary));
+        details.appendChild(el('pre', '', text));
+        return details;
+    };
+
+    const drawReads = (items) => {
+        const reads = el('div', 'fka-reads');
+        reads.appendChild(el('span', 'fka-reads-label', S.lookedup));
+        items.forEach((read) => reads.appendChild(el('span', 'fka-chip', read)));
+        return reads;
+    };
+
+    const undo = (button, entry, logid) => {
+        button.disabled = true;
+        call('local_fredkicommander_revert', {logid})
+            .then((response) => {
+                button.replaceWith(el('span', 'fka-undone', response.message));
+                entry.undone = entry.undone || {};
+                entry.undone[logid] = response.message;
+                remember('assistant', response.message);
+                save();
+                return response;
+            })
+            .catch((error) => {
+                button.disabled = false;
+                Notification.exception(error);
+            });
+    };
+
+    const drawResults = (entry, card) => {
+        card = card || el('div', 'fka-plan fka-done');
+        const list = el('ul', 'fka-results');
+        entry.results.forEach((result) => {
+            const item = el('li', result.ok ? 'fka-ok' : 'fka-failed');
+            item.appendChild(el('span', '', (result.ok ? '✓ ' : '✗ ') +
+                (result.ok ? result.summary : S.stepfailed + ' ' + result.error)));
+            const undone = entry.undone && entry.undone[result.logid];
+            if (undone) {
+                item.appendChild(el('span', 'fka-undone', undone));
+            } else if (result.ok && result.revertible) {
+                const button = el('button', 'btn btn-link btn-sm fka-undo', S.undo);
+                button.type = 'button';
+                button.addEventListener('click', () => undo(button, entry, result.logid));
+                item.appendChild(button);
+            }
+            list.appendChild(item);
+        });
+        card.appendChild(list);
+        const stopped = entry.results.length && !entry.results[entry.results.length - 1].ok;
+        card.appendChild(el('div', 'fka-status', stopped ? S.stopped : S.executed));
+        return card;
+    };
+
+    const execute = (card, entry) => {
+        const actions = card.querySelector('.fka-actions');
+        actions.replaceChildren(el('span', 'fka-status', S.executing));
+        call('local_fredkicommander_execute', {contextid: config.contextid, plan: entry.plan})
+            .then((response) => {
+                actions.remove();
+                entry.state = 'done';
+                entry.results = response.results;
+                drawResults(entry, card);
+                remember('assistant', S.executed + '\n' + response.results.map((r) => r.ok ? r.summary :
+                    S.stepfailed + ' ' + r.error).join('\n'));
+                save();
+                scroll();
+                return response;
+            })
+            .catch((error) => {
+                actions.replaceChildren();
+                Notification.exception(error);
+            });
+    };
+
+    const drawPlan = (entry, live) => {
+        const card = el('div', 'fka-plan');
+        card.appendChild(el('div', 'fka-planheading', S.planheading));
+        const list = el('ol', 'fka-steps');
+        let allok = true;
+        entry.steps.forEach((step) => {
+            const item = el('li', step.ok ? '' : 'fka-blocked', step.preview);
+            if (!step.ok) {
+                allok = false;
+                item.appendChild(el('div', 'fka-error', step.error));
+            }
+            list.appendChild(item);
+        });
+        card.appendChild(list);
+        if (entry.state === 'done' && entry.results) {
+            drawResults(entry, card);
+            return card;
+        }
+        if (!live || entry.state === 'discarded') {
+            card.appendChild(el('div', 'fka-status', S.discarded));
+            return card;
+        }
+        const actions = el('div', 'fka-actions');
+        if (allok) {
+            const run = el('button', 'btn btn-primary btn-sm fka-pill', S.execute);
+            run.type = 'button';
+            run.addEventListener('click', () => execute(card, entry));
+            actions.appendChild(run);
+        } else {
+            actions.appendChild(el('span', 'fka-error', S.planblocked));
+        }
+        const discard = el('button', 'btn btn-outline-secondary btn-sm fka-pill', S.discard);
+        discard.type = 'button';
+        discard.addEventListener('click', () => {
+            entry.state = 'discarded';
+            actions.replaceChildren(el('span', 'fka-status', S.discarded));
+            remember('user', S.discarded);
+            save();
+        });
+        actions.appendChild(discard);
+        card.appendChild(actions);
+        return card;
+    };
+
+    const draw = (entry, live) => {
+        switch (entry.t) {
+            case 'user':
+            case 'assistant':
+                return drawMessage(entry.t, entry.text);
+            case 'reads':
+                return drawReads(entry.items || []);
+            case 'details':
+                return drawDetails(entry.summary, entry.text);
+            case 'divider':
+                return el('div', 'fka-divider', entry.text);
+            case 'results':
+                return drawResults(entry);
+            case 'plan':
+                return drawPlan(entry, live);
+            default:
+                return null;
+        }
+    };
+
+    /**
+     * Adds an entry to the conversation and shows it.
+     *
+     * @param {Object} entry
+     * @returns {Object} the entry
+     */
+    const add = (entry) => {
+        hideEmpty();
+        entries.push(entry);
+        const node = draw(entry, true);
+        if (node) {
+            messages.appendChild(node);
+        }
+        scroll();
+        save();
+        return entry;
     };
 
     const addTyping = () => {
@@ -171,6 +386,8 @@ export const init = async(config) => {
         return row;
     };
 
+    // Input ------------------------------------------------------------------------------------------------------
+
     const autosize = () => {
         input.style.height = 'auto';
         input.style.height = Math.min(input.scrollHeight, 160) + 'px';
@@ -183,109 +400,6 @@ export const init = async(config) => {
         autosize();
     };
 
-    const remember = (role, content) => {
-        history.push({role, content});
-        while (history.length > 12) {
-            history.shift();
-        }
-        save();
-    };
-
-    const undo = (button, logid) => {
-        button.disabled = true;
-        Promise.resolve(Ajax.call([{methodname: 'local_fredkicommander_revert', args: {logid}}])[0])
-            .then((response) => {
-                button.replaceWith(el('span', 'fka-undone', response.message));
-                remember('assistant', response.message);
-                return response;
-            })
-            .catch((error) => {
-                button.disabled = false;
-                Notification.exception(error);
-            });
-    };
-
-    const renderResults = (card, results) => {
-        const list = el('ul', 'fka-results');
-        const done = [];
-        results.forEach((result) => {
-            const item = el('li', result.ok ? 'fka-ok' : 'fka-failed');
-            item.appendChild(el('span', '', (result.ok ? '✓ ' : '✗ ') +
-                (result.ok ? result.summary : S.stepfailed + ' ' + result.error)));
-            done.push(result.ok ? result.summary : S.stepfailed + ' ' + result.error);
-            if (result.ok && result.revertible) {
-                const button = el('button', 'btn btn-link btn-sm fka-undo', S.undo);
-                button.type = 'button';
-                button.dataset.logid = result.logid;
-                button.addEventListener('click', () => undo(button, result.logid));
-                item.appendChild(button);
-            }
-            list.appendChild(item);
-        });
-        card.appendChild(list);
-        const stopped = results.length && !results[results.length - 1].ok;
-        card.appendChild(el('div', 'fka-status', stopped ? S.stopped : S.executed));
-        remember('assistant', S.executed + '\n' + done.join('\n'));
-        scroll();
-    };
-
-    const showResults = (results) => {
-        const card = el('div', 'fka-plan fka-done');
-        renderResults(card, results);
-        messages.appendChild(card);
-        scroll();
-    };
-
-    const execute = (card, plan) => {
-        const actions = card.querySelector('.fka-actions');
-        actions.replaceChildren(el('span', 'fka-status', S.executing));
-        Promise.resolve(Ajax.call([{methodname: 'local_fredkicommander_execute', args: {contextid: config.contextid, plan}}])[0])
-            .then((response) => {
-                actions.remove();
-                renderResults(card, response.results);
-                return response;
-            })
-            .catch((error) => {
-                actions.replaceChildren();
-                Notification.exception(error);
-            });
-    };
-
-    const showPlan = (response) => {
-        const card = el('div', 'fka-plan');
-        card.appendChild(el('div', 'fka-planheading', S.planheading));
-        const list = el('ol', 'fka-steps');
-        let allok = true;
-        response.steps.forEach((step) => {
-            const item = el('li', step.ok ? '' : 'fka-blocked', step.preview);
-            if (!step.ok) {
-                allok = false;
-                item.appendChild(el('div', 'fka-error', step.error));
-            }
-            list.appendChild(item);
-        });
-        card.appendChild(list);
-        const actions = el('div', 'fka-actions');
-        if (allok) {
-            const run = el('button', 'btn btn-primary btn-sm fka-pill', S.execute);
-            run.type = 'button';
-            run.addEventListener('click', () => execute(card, response.plan));
-            actions.appendChild(run);
-        } else {
-            actions.appendChild(el('span', 'fka-error', S.planblocked));
-        }
-        const discard = el('button', 'btn btn-outline-secondary btn-sm fka-pill', S.discard);
-        discard.type = 'button';
-        discard.addEventListener('click', () => {
-            actions.replaceChildren(el('span', 'fka-status', S.discarded));
-            remember('user', S.discarded);
-        });
-        actions.appendChild(discard);
-        card.appendChild(actions);
-        messages.appendChild(card);
-        scroll();
-    };
-
     const plainText = (html) => {
         const box = document.createElement('div');
         box.innerHTML = String(html || '');
@@ -294,10 +408,8 @@ export const init = async(config) => {
 
     const showError = (error) => {
         const message = plainText(error && (error.message || error.error));
-        addMessage('assistant', message || S.agenttimeout);
+        add({t: 'assistant', text: message || S.agenttimeout});
         // Technical details help to find the cause (e.g. a timeout of the web server).
-        const details = el('details', 'fka-debug');
-        details.appendChild(el('summary', '', S.errordetails));
         const info = {};
         ['errorcode', 'message', 'error', 'exception', 'debuginfo', 'backtrace', 'status', 'statusText'].forEach((key) => {
             if (error && error[key] !== undefined && error[key] !== '') {
@@ -307,46 +419,41 @@ export const init = async(config) => {
         if (!Object.keys(info).length) {
             info.error = String(error);
         }
-        details.appendChild(el('pre', '', JSON.stringify(info, null, 2)));
-        messages.appendChild(details);
-        scroll();
+        add({t: 'details', summary: S.errordetails, text: JSON.stringify(info, null, 2)});
     };
 
     const send = (text) => {
         if (busy || !text.trim()) {
             return;
         }
-        addMessage('user', text);
+        add({t: 'user', text});
         const thinking = addTyping();
         setBusy(true);
         const previous = JSON.stringify(history);
         remember('user', text);
-        Promise.resolve(Ajax.call([{methodname: 'local_fredkicommander_chat',
-            args: {contextid: config.contextid, message: text, history: previous}}])[0])
+        call('local_fredkicommander_chat', {contextid: config.contextid, message: text, history: previous})
             .then((response) => {
                 thinking.remove();
                 if (response.reads.length) {
-                    const reads = el('div', 'fka-reads');
-                    reads.appendChild(el('span', 'fka-reads-label', S.lookedup));
-                    response.reads.forEach((read) => reads.appendChild(el('span', 'fka-chip', read)));
-                    messages.appendChild(reads);
+                    add({t: 'reads', items: response.reads});
                 }
                 if (response.reply) {
-                    addMessage('assistant', response.reply);
+                    add({t: 'assistant', text: response.reply});
                 }
                 if (response.debug) {
-                    const details = el('details', 'fka-debug');
-                    details.appendChild(el('summary', '', S.rawanswer));
-                    details.appendChild(el('pre', '', response.debug));
-                    messages.appendChild(details);
+                    add({t: 'details', summary: S.rawanswer, text: response.debug});
                 }
                 const planText = response.steps.map((step) => step.index + '. ' + step.preview).join('\n');
                 remember('assistant', response.reply + (planText ? '\n' + S.planheading + '\n' + planText : ''));
                 if (response.executed) {
-                    showResults(response.results);
+                    add({t: 'results', results: response.results});
+                    remember('assistant', S.executed + '\n' + response.results.map((r) => r.ok ? r.summary :
+                        S.stepfailed + ' ' + r.error).join('\n'));
                 } else if (response.steps.length) {
-                    showPlan(response);
+                    const steps = response.steps.map((step) => ({preview: step.preview, ok: step.ok, error: step.error}));
+                    add({t: 'plan', steps, plan: response.plan, state: 'open'});
                 }
+                save();
                 return response;
             })
             .catch((error) => {
@@ -359,21 +466,26 @@ export const init = async(config) => {
             });
     };
 
+    // Scope switch (course / website) ----------------------------------------------------------------------------
+
+    const markScope = (contextid) => {
+        root.querySelectorAll('[data-action="scope"]').forEach((tab) => {
+            const active = parseInt(tab.dataset.contextid, 10) === contextid;
+            tab.classList.toggle('active', active);
+            tab.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    };
+
     const switchScope = (contextid, label) => {
         contextid = parseInt(contextid, 10);
         if (!contextid || contextid === config.contextid) {
             return;
         }
         config.contextid = contextid;
-        root.querySelectorAll('[data-action="scope"]').forEach((tab) => {
-            const active = parseInt(tab.dataset.contextid, 10) === contextid;
-            tab.classList.toggle('active', active);
-            tab.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        hideEmpty();
-        messages.appendChild(el('div', 'fka-divider', S.scopeswitched + ' ' + (label || '')));
-        scroll();
-        save();
+        markScope(contextid);
+        if (entries.length) {
+            add({t: 'divider', text: S.scopeswitched + ' ' + (label || '')});
+        }
         input.focus();
     };
 
@@ -381,89 +493,182 @@ export const init = async(config) => {
         tab.addEventListener('click', () => switchScope(tab.dataset.contextid, tab.dataset.label));
     });
 
+    // History (Chronik) ------------------------------------------------------------------------------------------
+
+    const startNew = () => {
+        if (busy) {
+            return;
+        }
+        if (savetimer) {
+            clearTimeout(savetimer);
+            savetimer = null;
+        }
+        conversationid = 0;
+        entries = [];
+        history = [];
+        clearMessages();
+        input.value = '';
+        autosize();
+        writeState();
+        updateNewChat();
+        markList();
+        input.focus();
+    };
+
+    const open = (id) => {
+        if (busy) {
+            return Promise.resolve();
+        }
+        return call('local_fredkicommander_history', {action: 'get', contextid: homecontextid, id})
+            .then((response) => {
+                const data = JSON.parse(response.data || '{}');
+                conversationid = response.id;
+                entries = Array.isArray(data.entries) ? data.entries : [];
+                history = Array.isArray(data.history) ? data.history : [];
+                clearMessages();
+                if (entries.length) {
+                    hideEmpty();
+                }
+                entries.forEach((entry) => {
+                    const node = draw(entry, false);
+                    if (node) {
+                        messages.appendChild(node);
+                    }
+                });
+                const scope = parseInt(data.contextid, 10);
+                if (scope && root.querySelector('[data-action="scope"][data-contextid="' + scope + '"]')) {
+                    config.contextid = scope;
+                    markScope(scope);
+                }
+                writeState();
+                updateNewChat();
+                markList();
+                scroll();
+                return response;
+            });
+    };
+
+    const markList = () => {
+        historylist.querySelectorAll('.fka-history-item').forEach((item) => {
+            item.classList.toggle('active', parseInt(item.dataset.id, 10) === conversationid);
+        });
+    };
+
+    const formatDate = (timestamp) => {
+        const date = new Date(timestamp * 1000);
+        const today = new Date();
+        if (date.toDateString() === today.toDateString()) {
+            return date.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+        }
+        return date.toLocaleDateString([], {day: 'numeric', month: 'short'}) + ', ' +
+            date.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    };
+
+    const loadList = () => call('local_fredkicommander_history', {action: 'list', contextid: homecontextid})
+        .then((response) => {
+            historylist.replaceChildren();
+            response.conversations.forEach((conversation) => {
+                const item = el('li', 'fka-history-item');
+                item.dataset.id = conversation.id;
+                const openbutton = el('button', 'fka-history-open');
+                openbutton.type = 'button';
+                openbutton.appendChild(el('span', 'fka-history-name', conversation.title || '…'));
+                openbutton.appendChild(el('span', 'fka-history-date', formatDate(conversation.timemodified)));
+                openbutton.addEventListener('click', () => {
+                    open(conversation.id).then(() => {
+                        if (!shell.classList.contains('fka-docked')) {
+                            toggleHistory(false);
+                        }
+                        return null;
+                    }).catch(Notification.exception);
+                });
+                const deletebutton = el('button', 'fka-history-delete', '×');
+                deletebutton.type = 'button';
+                deletebutton.title = S.deleteconversation;
+                deletebutton.setAttribute('aria-label', S.deleteconversation + ': ' + (conversation.title || ''));
+                deletebutton.addEventListener('click', () => {
+                    call('local_fredkicommander_history', {action: 'delete', contextid: homecontextid, id: conversation.id})
+                        .then(() => {
+                            if (conversation.id === conversationid) {
+                                startNew();
+                            }
+                            return loadList();
+                        })
+                        .catch(Notification.exception);
+                });
+                item.appendChild(openbutton);
+                item.appendChild(deletebutton);
+                historylist.appendChild(item);
+            });
+            historyempty.hidden = response.conversations.length > 0;
+            markList();
+            return response;
+        })
+        .catch(Notification.exception);
+
+    const toggleHistory = (show) => {
+        show = show === undefined ? historypanel.hidden : show;
+        historypanel.hidden = !show;
+        historybutton.setAttribute('aria-expanded', show ? 'true' : 'false');
+        if (!embedded) {
+            shell.classList.toggle('fka-docked', show && window.innerWidth >= 900);
+        }
+        if (show) {
+            loadList();
+        }
+    };
+
+    historybutton.addEventListener('click', () => toggleHistory());
+    root.querySelector('[data-action="closehistory"]').addEventListener('click', () => toggleHistory(false));
+    root.querySelectorAll('[data-action="newchat"]').forEach((button) => {
+        button.addEventListener('click', () => {
+            startNew();
+            if (!shell.classList.contains('fka-docked')) {
+                toggleHistory(false);
+            }
+        });
+    });
+
+    // Start ------------------------------------------------------------------------------------------------------
+
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         const text = input.value;
         input.value = '';
         autosize();
+        writeState();
         send(text);
     });
-    input.addEventListener('input', autosize);
-    autosize();
+    input.addEventListener('input', () => {
+        autosize();
+        writeState();
+    });
     input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             form.requestSubmit();
         }
     });
+    window.addEventListener('pagehide', () => {
+        writeState();
+        if (savetimer) {
+            clearTimeout(savetimer);
+            saveNow();
+        }
+    });
 
-    const restore = () => {
-        if (!storage) {
-            return;
-        }
-        let saved = null;
-        try {
-            saved = JSON.parse(storage.getItem(storekey) || 'null');
-        } catch (e) {
-            saved = null;
-        }
-        if (!saved || !saved.time || Date.now() - saved.time > KEEP) {
-            storage.removeItem(storekey);
-            return;
-        }
-        restoring = true;
-        if (saved.html) {
-            messages.innerHTML = saved.html;
-            messages.querySelectorAll('.fka-undo[data-logid]').forEach((button) => {
-                button.disabled = false;
-                button.addEventListener('click', () => undo(button, parseInt(button.dataset.logid, 10)));
-            });
-            messages.querySelectorAll('.fka-plan:not(.fka-done)').forEach((card) => {
-                if (!card.querySelector('.fka-results')) {
-                    card.appendChild(el('div', 'fka-status', S.discarded));
-                }
-            });
-        }
-        (saved.history || []).forEach((entry) => history.push(entry));
-        if (saved.draft) {
-            input.value = saved.draft;
-        }
-        const tab = root.querySelector('[data-action="scope"][data-contextid="' + parseInt(saved.contextid, 10) + '"]');
-        if (tab && !tab.classList.contains('active')) {
-            config.contextid = parseInt(saved.contextid, 10);
-            root.querySelectorAll('[data-action="scope"]').forEach((other) => {
-                other.classList.toggle('active', other === tab);
-                other.setAttribute('aria-pressed', other === tab ? 'true' : 'false');
-            });
-        }
-        restoring = false;
-        autosize();
-        scroll();
-        save();
-    };
-
-    if (newchat) {
-        newchat.addEventListener('click', () => {
-            if (busy) {
-                return;
-            }
-            history.length = 0;
-            messages.replaceChildren();
-            if (empty) {
-                messages.appendChild(empty);
-            }
-            input.value = '';
-            autosize();
-            if (storage) {
-                storage.removeItem(storekey);
-            }
-            newchat.hidden = true;
-            input.focus();
+    const state = readState();
+    if (state.draft) {
+        input.value = state.draft;
+    }
+    autosize();
+    if (state.id) {
+        open(parseInt(state.id, 10)).catch(() => {
+            conversationid = 0;
+            writeState();
         });
     }
-
-    restore();
-    new MutationObserver(save).observe(messages, {childList: true, subtree: true, characterData: true});
-    input.addEventListener('input', save);
-    window.addEventListener('pagehide', save);
+    if (!embedded && window.innerWidth >= 900) {
+        toggleHistory(true);
+    }
 };
