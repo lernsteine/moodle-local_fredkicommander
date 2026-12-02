@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.2 (2026-12-02)
+
+* Technical errors of the AI model (HTTP 5xx) are retried once automatically and explained clearly.
+* Shorter requests: only the last six chat messages are sent.
+* Default timeout 180 seconds.
+
 ## 1.1.1 (2026-12-02)
 
 * Fixed: after the first answer the input field stayed locked.

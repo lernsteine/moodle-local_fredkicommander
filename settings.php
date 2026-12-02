@@ -84,7 +84,7 @@ if ($hassiteconfig) {
         'local_fredkicommander/timeout',
         get_string('timeout', 'local_fredkicommander'),
         get_string('timeout_desc', 'local_fredkicommander'),
-        90,
+        180,
         PARAM_INT
     ));
 

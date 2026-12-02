@@ -26,6 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['agenterror'] = 'FredKI® could not be reached or sent an unusable answer: {$a}';
 $string['agenthtml'] = 'FredKI® answered with a web page instead of data. Please check the endpoint URL in the settings of FredKI® Commander: it must be the API address of the agent ending with /chat/completions (the "Base URL" from the API access of the agent works too). Address used: {$a}';
+$string['agentservererror'] = 'The AI model behind FredKI® had a technical problem, even after a second attempt. Please try again in a moment. If this keeps happening, the FredKI® server needs to be checked. Details: {$a}';
 $string['agenttimeout'] = 'FredKI® took too long to answer or could not be reached. Please try again, or ask for a smaller step.';
 $string['alreadyincohort'] = 'The user is already a member of this site-wide group.';
 $string['alreadysynced'] = 'This site-wide group is already enrolled in the course.';

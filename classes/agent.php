@@ -61,9 +61,10 @@ class agent {
         // Several rounds with the model can take longer than the usual PHP limit.
         \core_php_time_limit::raise(600);
         $messages = [];
-        foreach (array_slice($history, -12) as $item) {
+        // Keep the request short: only the last messages, shortened.
+        foreach (array_slice($history, -6) as $item) {
             $role = ($item['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
-            $content = \core_text::substr(trim((string)($item['content'] ?? '')), 0, 4000);
+            $content = \core_text::substr(trim((string)($item['content'] ?? '')), 0, 1200);
             if ($content !== '') {
                 $messages[] = ['role' => $role, 'content' => $content];
             }
@@ -342,6 +343,25 @@ TXT;
      * @return string content of the answer
      */
     protected function call(array $messages): string {
+        try {
+            return $this->request($messages);
+        } catch (moodle_exception $e) {
+            // Server problems of the AI model are often gone a moment later: try once more.
+            if ($e->errorcode !== 'agentservererror') {
+                throw $e;
+            }
+            sleep(2);
+            return $this->request($messages);
+        }
+    }
+
+    /**
+     * One request to the endpoint.
+     *
+     * @param array $messages
+     * @return string content of the answer
+     */
+    protected function request(array $messages): string {
         global $CFG;
         require_once($CFG->libdir . '/filelib.php');
         $endpoint = self::endpoint();
@@ -349,7 +369,7 @@ TXT;
         if ($endpoint === '') {
             throw new moodle_exception('notconfigured', 'local_fredkicommander');
         }
-        $timeout = max(10, (int)get_config('local_fredkicommander', 'timeout') ?: 90);
+        $timeout = max(10, (int)get_config('local_fredkicommander', 'timeout') ?: 180);
         $curl = new \curl();
         $curl->setopt(['CURLOPT_TIMEOUT' => $timeout, 'CURLOPT_CONNECTTIMEOUT' => 15]);
         $headers = ['Content-Type: application/json', 'Accept: application/json'];
@@ -373,6 +393,12 @@ TXT;
         if (preg_match('~^\s*<~', $response)) {
             // A web page instead of data: almost always a wrong endpoint URL.
             throw new moodle_exception('agenthtml', 'local_fredkicommander', '', $endpoint);
+        }
+        if ($code >= 500) {
+            $data = json_decode($response, true);
+            $detail = $data['choices'][0]['message']['content'] ?? ($data['message'] ?? self::plain_short($response));
+            throw new moodle_exception('agentservererror', 'local_fredkicommander', '',
+                'HTTP ' . $code . ': ' . \core_text::substr(self::plain((string)$detail), 0, 150));
         }
         if ($code >= 400) {
             throw new moodle_exception(

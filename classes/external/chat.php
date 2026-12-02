@@ -73,7 +73,7 @@ class chat extends external_api {
         try {
             $answer = (new agent($context))->ask($message, $history);
         } catch (\moodle_exception $e) {
-            if (!in_array($e->errorcode, ['agenterror', 'agenthtml', 'notconfigured'], true)) {
+            if (!in_array($e->errorcode, ['agenterror', 'agenthtml', 'agentservererror', 'notconfigured'], true)) {
                 throw $e;
             }
             // Connection problems are shown as a readable answer in the chat.
