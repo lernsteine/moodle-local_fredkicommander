@@ -397,8 +397,12 @@ TXT;
         if ($code >= 500) {
             $data = json_decode($response, true);
             $detail = $data['choices'][0]['message']['content'] ?? ($data['message'] ?? self::plain_short($response));
-            throw new moodle_exception('agentservererror', 'local_fredkicommander', '',
-                'HTTP ' . $code . ': ' . \core_text::substr(self::plain((string)$detail), 0, 150));
+            throw new moodle_exception(
+                'agentservererror',
+                'local_fredkicommander',
+                '',
+                'HTTP ' . $code . ': ' . \core_text::substr(self::plain((string)$detail), 0, 150)
+            );
         }
         if ($code >= 400) {
             throw new moodle_exception(
