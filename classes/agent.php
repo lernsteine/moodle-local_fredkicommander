@@ -373,14 +373,22 @@ TXT;
             throw new moodle_exception('agenthtml', 'local_fredkicommander', '', $endpoint);
         }
         if ($code >= 400) {
-            throw new moodle_exception('agenterror', 'local_fredkicommander', '',
-                $endpoint . ' – HTTP ' . $code . ' ' . self::plain_short($response));
+            throw new moodle_exception(
+                'agenterror',
+                'local_fredkicommander',
+                '',
+                $endpoint . ' – HTTP ' . $code . ' ' . self::plain_short($response)
+            );
         }
         $data = json_decode($response, true);
         $content = $data['choices'][0]['message']['content'] ?? null;
         if (!is_string($content)) {
-            throw new moodle_exception('agenterror', 'local_fredkicommander', '',
-                $endpoint . ' – ' . self::plain_short($response));
+            throw new moodle_exception(
+                'agenterror',
+                'local_fredkicommander',
+                '',
+                $endpoint . ' – ' . self::plain_short($response)
+            );
         }
         return $content;
     }
