@@ -564,42 +564,50 @@ export const init = async(config) => {
             date.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
     };
 
+    const openFromList = (id) => {
+        open(id)
+            .then(() => {
+                if (!shell.classList.contains('fka-docked')) {
+                    toggleHistory(false);
+                }
+                return null;
+            })
+            .catch(Notification.exception);
+    };
+
+    const deleteFromList = (id) => {
+        call('local_fredkicommander_history', {action: 'delete', contextid: homecontextid, id})
+            .then(() => {
+                if (id === conversationid) {
+                    startNew();
+                }
+                loadList();
+                return null;
+            })
+            .catch(Notification.exception);
+    };
+
+    const historyItem = (conversation) => {
+        const item = el('li', 'fka-history-item');
+        item.dataset.id = conversation.id;
+        const openbutton = el('button', 'fka-history-open');
+        openbutton.type = 'button';
+        openbutton.appendChild(el('span', 'fka-history-name', conversation.title || '…'));
+        openbutton.appendChild(el('span', 'fka-history-date', formatDate(conversation.timemodified)));
+        openbutton.addEventListener('click', () => openFromList(conversation.id));
+        const deletebutton = el('button', 'fka-history-delete', '×');
+        deletebutton.type = 'button';
+        deletebutton.title = S.deleteconversation;
+        deletebutton.setAttribute('aria-label', S.deleteconversation + ': ' + (conversation.title || ''));
+        deletebutton.addEventListener('click', () => deleteFromList(conversation.id));
+        item.appendChild(openbutton);
+        item.appendChild(deletebutton);
+        return item;
+    };
+
     const loadList = () => call('local_fredkicommander_history', {action: 'list', contextid: homecontextid})
         .then((response) => {
-            historylist.replaceChildren();
-            response.conversations.forEach((conversation) => {
-                const item = el('li', 'fka-history-item');
-                item.dataset.id = conversation.id;
-                const openbutton = el('button', 'fka-history-open');
-                openbutton.type = 'button';
-                openbutton.appendChild(el('span', 'fka-history-name', conversation.title || '…'));
-                openbutton.appendChild(el('span', 'fka-history-date', formatDate(conversation.timemodified)));
-                openbutton.addEventListener('click', () => {
-                    open(conversation.id).then(() => {
-                        if (!shell.classList.contains('fka-docked')) {
-                            toggleHistory(false);
-                        }
-                        return null;
-                    }).catch(Notification.exception);
-                });
-                const deletebutton = el('button', 'fka-history-delete', '×');
-                deletebutton.type = 'button';
-                deletebutton.title = S.deleteconversation;
-                deletebutton.setAttribute('aria-label', S.deleteconversation + ': ' + (conversation.title || ''));
-                deletebutton.addEventListener('click', () => {
-                    call('local_fredkicommander_history', {action: 'delete', contextid: homecontextid, id: conversation.id})
-                        .then(() => {
-                            if (conversation.id === conversationid) {
-                                startNew();
-                            }
-                            return loadList();
-                        })
-                        .catch(Notification.exception);
-                });
-                item.appendChild(openbutton);
-                item.appendChild(deletebutton);
-                historylist.appendChild(item);
-            });
+            historylist.replaceChildren(...response.conversations.map(historyItem));
             historyempty.hidden = response.conversations.length > 0;
             markList();
             return response;
