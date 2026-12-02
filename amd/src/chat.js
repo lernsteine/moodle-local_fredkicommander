@@ -25,8 +25,10 @@ import Ajax from "core/ajax";
 import Notification from "core/notification";
 import {getStrings} from "core/str";
 
-const KEYS = ['agenttimeout', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo', 'discarded', 'lookedup', 'executing',
-    'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped'];
+const KEYS = [
+    'agenttimeout', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo',
+    'discarded', 'lookedup', 'executing', 'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped',
+];
 const S = {};
 
 /**
