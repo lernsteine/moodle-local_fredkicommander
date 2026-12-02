@@ -101,6 +101,15 @@ class hook_callbacks {
             }
             $first = false;
         }
+        // Administrators get a direct link to the settings of the plugin.
+        $settingslink = '';
+        if (has_capability('moodle/site:config', \context_system::instance())) {
+            $settingslink = \html_writer::link(
+                new \moodle_url('/admin/settings.php', ['section' => 'local_fredkicommander']),
+                $OUTPUT->pix_icon('i/settings', get_string('settings', 'local_fredkicommander')),
+                ['class' => 'fka-panel-full', 'title' => get_string('settings', 'local_fredkicommander')]
+            );
+        }
         $header = \html_writer::div(
             \html_writer::span('FredKI<sup>®</sup> ' . get_string('commander', 'local_fredkicommander'), 'fka-panel-title') .
             ($tabs ? \html_writer::div($tabs, 'fka-scope-tabs', ['role' => 'group']) : '') .
@@ -109,6 +118,7 @@ class hook_callbacks {
                 $OUTPUT->pix_icon('i/externallink', get_string('openfull', 'local_fredkicommander')),
                 ['class' => 'fka-panel-full', 'title' => get_string('openfull', 'local_fredkicommander')]
             ) .
+            $settingslink .
             \html_writer::tag('button', '&times;', ['type' => 'button', 'class' => 'fka-panel-close',
                 'title' => get_string('closebuttontitle'), 'aria-label' => get_string('closebuttontitle')]),
             'fka-panel-header'

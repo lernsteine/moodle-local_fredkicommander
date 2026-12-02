@@ -1,5 +1,9 @@
 # Changes
 
+## 1.0.5 (2026-12-02)
+
+* Direct link to the settings in the chat window and on the chat page (administrators only).
+
 ## 1.0.4 (2026-12-02)
 
 * "/chat/completions" is added to the endpoint URL automatically, so the "Base URL" of the agent works as well.

@@ -68,7 +68,7 @@ $data = [
     'scopelabel' => $scopelabel,
     'logurl' => has_capability('local/fredkicommander:viewlog', context_system::instance())
         ? (new moodle_url('/local/fredkicommander/log.php'))->out(false) : '',
-    'settingsurl' => is_siteadmin()
+    'settingsurl' => has_capability('moodle/site:config', context_system::instance())
         ? (new moodle_url('/admin/settings.php', ['section' => 'local_fredkicommander']))->out(false) : '',
 ];
 
