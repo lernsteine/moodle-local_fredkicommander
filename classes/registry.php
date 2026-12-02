@@ -60,6 +60,8 @@ class registry {
         tool\group_member::class,
         tool\set_activity_visibility::class,
         tool\rename_activity::class,
+        tool\get_activity_settings::class,
+        tool\update_activity_setting::class,
         tool\create_event::class,
     ];
 

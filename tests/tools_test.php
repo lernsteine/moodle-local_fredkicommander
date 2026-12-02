@@ -146,6 +146,41 @@ final class tools_test extends \advanced_testcase {
         $this->assertEquals('Neu', $DB->get_field('glossary', 'name', ['id' => $glossary->id]));
         $this->undo_all($results);
         $this->assertEquals('Alt', $DB->get_field('glossary', 'name', ['id' => $glossary->id]));
+
+        // Read and change activity settings.
+        $read = registry::get($chat, 'get_activity_settings')->run(['cmid' => $glossary->cmid]);
+        $fields = array_column($read['result']['settings'], 'field');
+        $this->assertContains('allowcomments', $fields);
+        $this->assertContains('groupmode', $fields);
+        $this->assertNotContains('course', $fields);
+        $DB->set_field('glossary', 'allowcomments', 0, ['id' => $glossary->id]);
+        $results = $this->run_plan($chat, [
+            ['tool' => 'update_activity_setting', 'args' => ['cmid' => $glossary->cmid, 'field' => 'allowcomments',
+                'value' => 'yes']],
+            ['tool' => 'update_activity_setting', 'args' => ['cmid' => $glossary->cmid, 'field' => 'entbypage',
+                'value' => '25']],
+            ['tool' => 'update_activity_setting', 'args' => ['cmid' => $glossary->cmid, 'field' => 'groupmode',
+                'value' => '1']],
+        ]);
+        $this->assertEquals(1, $DB->get_field('glossary', 'allowcomments', ['id' => $glossary->id]));
+        $this->assertEquals(25, $DB->get_field('glossary', 'entbypage', ['id' => $glossary->id]));
+        $this->assertEquals(1, $DB->get_field('course_modules', 'groupmode', ['id' => $glossary->cmid]));
+        $this->undo_all($results);
+        $this->assertEquals(0, $DB->get_field('glossary', 'allowcomments', ['id' => $glossary->id]));
+        $this->assertEquals(0, $DB->get_field('course_modules', 'groupmode', ['id' => $glossary->cmid]));
+
+        // Protected or unknown fields are refused.
+        foreach (['course', 'nosuchfield'] as $field) {
+            $results = plan::execute($chat, [['tool' => 'update_activity_setting', 'args' => ['cmid' => $glossary->cmid,
+                'field' => $field, 'value' => '1']]]);
+            $this->assertFalse($results[0]['ok'], $field);
+        }
+
+        // Due dates of an assignment.
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $course->id]);
+        $this->run_plan($chat, [['tool' => 'update_activity_setting', 'args' => ['cmid' => $assign->cmid,
+            'field' => 'duedate', 'value' => '2030-05-01']]]);
+        $this->assertEquals(make_timestamp(2030, 5, 1), $DB->get_field('assign', 'duedate', ['id' => $assign->id]));
     }
 
     /**

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.3.0 (2026-12-02)
+
+- New tools get_activity_settings and update_activity_setting: FredKI® can read and change the settings of every
+  activity and resource (e.g. glossary, forum, quiz, assignment), including group mode and due dates. Every change
+  can be undone.
+
 ## 1.2.0 (2026-12-02)
 
 * Every installed activity type can be added (glossary, quiz, wiki, choice, database, feedback, lesson, book,
