@@ -34,10 +34,10 @@ class add_activity extends base {
      * @return string
      */
     public function description(): string {
-        return 'Add content to a course section. type "label" = text and media area shown on the course page ' .
-            '(content = HTML), "page" = page with HTML content, "url" = link to a website (url required), ' .
-            '"forum" = discussion forum (content = description), "assign" = assignment with online text and file ' .
-            'submission (content = description, duedate optional). The result contains the course module id ("$N.cmid").';
+        return 'Add an activity or resource to a course section. type "label" = text and media area on the course page ' .
+            '(content = HTML), "page" = page with HTML content, "url" = link (url required), "forum", "assign" ' .
+            '(duedate optional). Other types with Moodle defaults: ' . implode(', ', self::generic_types()) . '. ' .
+            'content = description. The result contains the course module id ("$N.cmid").';
     }
 
     /**
@@ -48,8 +48,8 @@ class add_activity extends base {
         return [
             'courseid' => [PARAM_INT, true, 'course id'],
             'section' => [PARAM_INT, true, 'section number'],
-            'type' => [PARAM_ALPHA, true, 'label, page, url, forum or assign'],
-            'name' => [PARAM_TEXT, false, 'name (required for page and url)'],
+            'type' => [PARAM_PLUGIN, true, 'module name, e.g. forum, glossary, quiz, wiki'],
+            'name' => [PARAM_TEXT, false, 'name; default = name of the activity type'],
             'content' => [PARAM_CLEANHTML, false, 'HTML content (label, page) or description (url)'],
             'url' => [PARAM_URL, false, 'web address for type url'],
             'visible' => [PARAM_BOOL, false, '1 = visible (default), 0 = hidden'],
@@ -65,6 +65,29 @@ class add_activity extends base {
         return $this->chat_cap('moodle/course:manageactivities');
     }
 
+    /** Modules that need files or external packages and cannot be created empty. */
+    const EXCLUDED = ['resource', 'scorm', 'imscp', 'h5pactivity', 'lti', 'qbank', 'subsection'];
+
+    /**
+     * Further activity types that can be created with Moodle's own defaults (module generators).
+     *
+     * @return string[]
+     */
+    public static function generic_types(): array {
+        global $CFG, $DB;
+        $types = [];
+        foreach ($DB->get_fieldset_select('modules', 'name', 'visible = 1') as $name) {
+            if (in_array($name, self::TYPES, true) || in_array($name, self::EXCLUDED, true)) {
+                continue;
+            }
+            if (file_exists($CFG->dirroot . '/mod/' . $name . '/tests/generator/lib.php')) {
+                $types[] = $name;
+            }
+        }
+        sort($types);
+        return $types;
+    }
+
     /**
      * Checks arguments and rights.
      *
@@ -75,7 +98,7 @@ class add_activity extends base {
         global $DB;
         $course = $this->get_course($args['courseid']);
         $context = \context_course::instance($course->id);
-        if (!in_array($args['type'], self::TYPES, true)) {
+        if (!in_array($args['type'], self::TYPES, true) && !in_array($args['type'], self::generic_types(), true)) {
             throw new moodle_exception('typenotsupported', 'local_fredkicommander', '', $args['type']);
         }
         if (!$DB->record_exists('modules', ['name' => $args['type'], 'visible' => 1])) {
@@ -83,9 +106,6 @@ class add_activity extends base {
         }
         require_capability('moodle/course:manageactivities', $context);
         require_capability('mod/' . $args['type'] . ':addinstance', $context);
-        if ($args['type'] !== 'label' && empty($args['name'])) {
-            throw new moodle_exception('missingarg', 'local_fredkicommander', '', 'name');
-        }
         if ($args['type'] === 'url' && empty($args['url'])) {
             throw new moodle_exception('missingarg', 'local_fredkicommander', '', 'url');
         }
@@ -124,12 +144,15 @@ class add_activity extends base {
         require_once($CFG->libdir . '/filelib.php');
         $course = $this->check($args);
         $content = $args['content'] ?? '';
+        if (!in_array($args['type'], self::TYPES, true)) {
+            return $this->run_generic($course, $args);
+        }
         $info = (object)[
             'modulename' => $args['type'],
             'course' => $course->id,
             'section' => $args['section'],
             'visible' => $args['visible'] ?? 1,
-            'name' => $args['name'] ?? '',
+            'name' => $args['name'] ?? ($args['type'] === 'label' ? '' : get_string('modulename', 'mod_' . $args['type'])),
             'cmidnumber' => '',
             'introeditor' => ['text' => $args['type'] === 'page' ? '' : $content, 'format' => FORMAT_HTML,
                 'itemid' => file_get_unused_draft_itemid()],
@@ -206,6 +229,34 @@ class add_activity extends base {
                 'name' => $args['name'] ?? '', 'course' => format_string($course->fullname)]),
             'undo' => ['cmid' => (int)$result->coursemodule],
             ];
+    }
+
+    /**
+     * Creates an activity with the defaults of its module generator.
+     *
+     * @param \stdClass $course
+     * @param array $args
+     * @return array
+     */
+    protected function run_generic(\stdClass $course, array $args): array {
+        global $CFG;
+        require_once($CFG->libdir . '/testing/generator/lib.php');
+        $generator = (new \testing_data_generator())->get_plugin_generator('mod_' . $args['type']);
+        $record = [
+            'course' => $course->id,
+            'name' => $args['name'] ?? get_string('modulename', 'mod_' . $args['type']),
+            'intro' => $args['content'] ?? '',
+            'introformat' => FORMAT_HTML,
+            'visible' => $args['visible'] ?? 1,
+        ];
+        $instance = $generator->create_instance($record, ['section' => $args['section']]);
+        return [
+            'result' => ['cmid' => (int)$instance->cmid, 'courseid' => (int)$course->id],
+            'summary' => get_string('done_add_activity', 'local_fredkicommander', (object)[
+                'type' => get_string('modulename', 'mod_' . $args['type']),
+                'name' => $record['name'], 'course' => format_string($course->fullname)]),
+            'undo' => ['cmid' => (int)$instance->cmid],
+        ];
     }
 
     /**

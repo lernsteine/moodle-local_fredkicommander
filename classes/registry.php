@@ -59,6 +59,8 @@ class registry {
         tool\create_group::class,
         tool\group_member::class,
         tool\set_activity_visibility::class,
+        tool\rename_activity::class,
+        tool\create_event::class,
     ];
 
     /**

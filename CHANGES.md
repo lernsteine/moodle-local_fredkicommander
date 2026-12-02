@@ -1,5 +1,12 @@
 # Changes
 
+## 1.2.0 (2026-12-02)
+
+* Every installed activity type can be added (glossary, quiz, wiki, choice, database, feedback, lesson, book,
+  folder, workshop and more), created with Moodle's own defaults.
+* New tools: rename activities, add calendar events for the site or a course.
+* Names are optional: the name of the activity type is used by default.
+
 ## 1.1.3 (2026-12-02)
 
 * The conversation so far is part of each request, so FredKI® remembers earlier messages also with endpoints

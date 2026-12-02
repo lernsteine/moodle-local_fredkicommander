@@ -114,6 +114,61 @@ final class tools_test extends \advanced_testcase {
     }
 
     /**
+     * Every further activity type can be created with Moodle defaults, renamed and removed again.
+     */
+    public function test_all_activity_types(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course(['numsections' => 2]);
+        $chat = \context_course::instance($course->id);
+        $types = tool\add_activity::generic_types();
+        $this->assertContains('glossary', $types);
+        $this->assertContains('quiz', $types);
+        $failed = [];
+        foreach ($types as $type) {
+            $results = plan::execute($chat, [['tool' => 'add_activity', 'args' => ['courseid' => $course->id,
+                'section' => 1, 'type' => $type, 'name' => 'Test ' . $type]]]);
+            if (!$results[0]['ok']) {
+                $failed[] = $type . ': ' . $results[0]['error'];
+                continue;
+            }
+            $this->assertTrue($DB->record_exists($type, ['course' => $course->id, 'name' => 'Test ' . $type]), $type);
+            $this->undo_all($results);
+            $this->assertFalse($DB->record_exists($type, ['course' => $course->id, 'name' => 'Test ' . $type]), $type);
+        }
+        $this->assertSame([], $failed, implode("\n", $failed));
+
+        // Rename.
+        $glossary = $this->getDataGenerator()->create_module('glossary', ['course' => $course->id, 'name' => 'Alt']);
+        $results = $this->run_plan($chat, [['tool' => 'rename_activity', 'args' => ['cmid' => $glossary->cmid,
+            'name' => 'Neu']]]);
+        $this->assertEquals('Neu', $DB->get_field('glossary', 'name', ['id' => $glossary->id]));
+        $this->undo_all($results);
+        $this->assertEquals('Alt', $DB->get_field('glossary', 'name', ['id' => $glossary->id]));
+    }
+
+    /**
+     * Calendar events for the site and for a course.
+     */
+    public function test_events(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $results = $this->run_plan(\context_system::instance(), [
+            ['tool' => 'create_event', 'args' => ['name' => 'Sommerfest', 'start' => '2030-06-20 17:00']],
+            ['tool' => 'create_event', 'args' => ['courseid' => $course->id, 'name' => 'Webinar',
+                'start' => '2030-07-01 10:00', 'duration' => 90]],
+        ]);
+        $this->assertTrue($DB->record_exists('event', ['name' => 'Sommerfest', 'eventtype' => 'site']));
+        $this->assertEquals(5400, $DB->get_field('event', 'timeduration', ['name' => 'Webinar', 'courseid' => $course->id]));
+        $this->undo_all($results);
+        $this->assertFalse($DB->record_exists('event', ['name' => 'Sommerfest']));
+        $this->assertFalse($DB->record_exists('event', ['name' => 'Webinar']));
+    }
+
+    /**
      * Categories can be renamed, moved and hidden.
      */
     public function test_update_category(): void {
