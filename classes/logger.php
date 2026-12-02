@@ -83,12 +83,11 @@ class logger {
             throw new moodle_exception('notrevertible', 'local_fredkicommander');
         }
         $tool = registry::instance($chat, $log->tool);
-        $transaction = $DB->start_delegated_transaction();
+        // No own transaction here: the Moodle functions used to undo manage their own transactions.
         $tool->revert(json_decode($log->undodata, true));
         $log->status = 'reverted';
         $log->timereverted = time();
         $DB->update_record(self::TABLE, $log);
-        $transaction->allow_commit();
         return $log;
     }
 }

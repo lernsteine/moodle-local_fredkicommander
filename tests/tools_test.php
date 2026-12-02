@@ -37,10 +37,10 @@ final class tools_test extends \advanced_testcase {
      */
     protected function run_plan(\context $chat, array $plan): array {
         $results = plan::execute($chat, $plan);
-        $this->assertCount(count($plan), $results);
         foreach ($results as $result) {
-            $this->assertTrue($result['ok'], $result['tool'] . ': ' . $result['error']);
+            $this->assertTrue($result['ok'], 'Step ' . $result['index'] . ' ' . $result['tool'] . ': ' . $result['error']);
         }
+        $this->assertCount(count($plan), $results);
         return $results;
     }
 
@@ -118,6 +118,7 @@ final class tools_test extends \advanced_testcase {
      * Categories can be renamed, moved and hidden.
      */
     public function test_update_category(): void {
+        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         $parent = $this->getDataGenerator()->create_category(['name' => 'Parent']);
@@ -131,8 +132,7 @@ final class tools_test extends \advanced_testcase {
         $this->assertEquals($parent->id, $updated->parent);
         $this->assertEquals(0, $updated->visible);
         $this->undo_all($results);
-        \core_course_category::reset_caches();
-        $restored = \core_course_category::get($category->id, MUST_EXIST, true);
+        $restored = $DB->get_record('course_categories', ['id' => $category->id], '*', MUST_EXIST);
         $this->assertEquals('Child', $restored->name);
         $this->assertEquals(0, $restored->parent);
         $this->assertEquals(1, $restored->visible);
