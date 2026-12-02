@@ -52,5 +52,11 @@ function xmldb_local_fredkicommander_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120600, 'local', 'fredkicommander');
     }
 
+    if ($oldversion < 2026120602) {
+        // The chat in courses is on by default; switch it on once for existing sites.
+        set_config('coursechat', 1, 'local_fredkicommander');
+        upgrade_plugin_savepoint(true, 2026120602, 'local', 'fredkicommander');
+    }
+
     return true;
 }

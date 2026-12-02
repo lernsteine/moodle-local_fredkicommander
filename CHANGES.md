@@ -1,5 +1,9 @@
 # Changes
 
+## 1.4.2 (2026-12-02)
+
+- "Chat in courses" is switched on once during the upgrade (it is already on by default for new installations).
+
 ## 1.4.1 (2026-12-02)
 
 - Without the course/website switch the chat shows where it works ("Website" or "This course").
