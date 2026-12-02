@@ -152,7 +152,6 @@ final class tools_test extends \advanced_testcase {
      * Calendar events for the site and for a course.
      */
     public function test_events(): void {
-        global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         $course = $this->getDataGenerator()->create_course();
@@ -161,11 +160,20 @@ final class tools_test extends \advanced_testcase {
             ['tool' => 'create_event', 'args' => ['courseid' => $course->id, 'name' => 'Webinar',
                 'start' => '2030-07-01 10:00', 'duration' => 90]],
         ]);
-        $this->assertTrue($DB->record_exists('event', ['name' => 'Sommerfest', 'eventtype' => 'site']));
-        $this->assertEquals(5400, $DB->get_field('event', 'timeduration', ['name' => 'Webinar', 'courseid' => $course->id]));
+        $byname = function (string $name): array {
+            global $DB;
+            return $DB->get_records_select('event', $DB->sql_compare_text('name') . ' = ' . $DB->sql_compare_text(':name'),
+                ['name' => $name]);
+        };
+        $site = $byname('Sommerfest');
+        $this->assertCount(1, $site);
+        $this->assertEquals('site', reset($site)->eventtype);
+        $webinar = $byname('Webinar');
+        $this->assertEquals(5400, reset($webinar)->timeduration);
+        $this->assertEquals($course->id, reset($webinar)->courseid);
         $this->undo_all($results);
-        $this->assertFalse($DB->record_exists('event', ['name' => 'Sommerfest']));
-        $this->assertFalse($DB->record_exists('event', ['name' => 'Webinar']));
+        $this->assertCount(0, $byname('Sommerfest'));
+        $this->assertCount(0, $byname('Webinar'));
     }
 
     /**
