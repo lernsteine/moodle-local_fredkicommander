@@ -64,8 +64,9 @@
                 <p class="fka-empty-text">{{intro}}</p>
             </div>
         </div>
-        {{#hasscopes}}
         <div class="fka-scopebar">
+            <button type="button" class="fka-newchat" data-action="newchat" hidden>{{#str}}newchat, local_fredkicommander{{/str}}</button>
+            {{#hasscopes}}
             <div class="fka-scope-tabs" role="group">
                 {{#scopes}}
                 <button type="button" class="fka-scope-tab{{#active}} active{{/active}}" data-action="scope"
@@ -73,8 +74,8 @@
                     aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}">{{label}}</button>
                 {{/scopes}}
             </div>
+            {{/hasscopes}}
         </div>
-        {{/hasscopes}}
         <form class="fka-composer" data-region="form">
             <label for="fka-input-{{uniqid}}" class="sr-only visually-hidden">{{#str}}instruction, local_fredkicommander{{/str}}</label>
             <textarea id="fka-input-{{uniqid}}" class="fka-input" rows="1" data-region="input"></textarea>

@@ -35,7 +35,7 @@ class update_activity_setting extends base {
     public function description(): string {
         return 'Change one setting of an activity or resource. "field" is a field name from get_activity_settings ' .
             '(e.g. glossary "allowcomments", "displayformat", "entbypage"; forum "maxattachments"; any due date ' .
-            'as YYYY-MM-DD). One step per setting.';
+            'as YYYY-MM-DD). For lists use a value from "choices"; the label also works. One step per setting.';
     }
 
     /**
@@ -89,6 +89,15 @@ class update_activity_setting extends base {
                 $value = (string)$this->parse_date($value);
             }
             $old = $instance->$field;
+            $choices = in_array($column->meta_type, ['I', 'R', 'N', 'F', 'X'], true) ? []
+                : activity_settings::choices($cm->modname, $field, (string)$old);
+            if ($choices) {
+                $value = activity_settings::match_choice($choices, (string)$value);
+                if ($value === null) {
+                    $allowed = implode(', ', array_keys($choices));
+                    throw new moodle_exception('invalidchoice', 'local_fredkicommander', '', $allowed);
+                }
+            }
             $new = activity_settings::clean($column, (string)$value);
         }
         if ((string)$old === (string)$new) {

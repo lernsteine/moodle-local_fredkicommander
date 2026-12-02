@@ -322,7 +322,28 @@
 .local-fredkicommander .fka-scopebar {
     display: flex;
     justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem;
     margin: 0.6rem 1.25rem -0.35rem;
+}
+
+.local-fredkicommander .fka-newchat {
+    margin-right: auto;
+    border: 0;
+    background: transparent;
+    font-size: 0.8rem;
+    padding: 0.15rem 0.25rem;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-newchat:hover,
+.local-fredkicommander .fka-newchat:focus {
+    color: var(--fka-primary);
+    text-decoration: underline;
+}
+
+.local-fredkicommander .fka-newchat[hidden] {
+    display: none;
 }
 
 .local-fredkicommander .fka-scope-tabs {

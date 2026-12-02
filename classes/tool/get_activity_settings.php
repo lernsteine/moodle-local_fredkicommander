@@ -33,7 +33,8 @@ class get_activity_settings extends base {
      */
     public function description(): string {
         return 'Read all settings of one activity or resource (cmid from course_overview): field name, label, ' .
-            'type and current value. Use it before update_activity_setting.';
+            'type, current value and, for lists, the allowed "choices" (value => label). Use it before ' .
+            'update_activity_setting.';
     }
 
     /**
@@ -94,6 +95,12 @@ class get_activity_settings extends base {
             $label = activity_settings::label($cm->modname, $name);
             if ($label !== null) {
                 $entry['label'] = $label;
+            }
+            if (!in_array($column->meta_type, ['I', 'R', 'N', 'F', 'X'], true)) {
+                $choices = activity_settings::choices($cm->modname, $name, (string)$value);
+                if ($choices) {
+                    $entry['choices'] = $choices;
+                }
             }
             $settings[] = $entry;
         }

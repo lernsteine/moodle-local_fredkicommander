@@ -70,7 +70,9 @@ if ($context->contextlevel == CONTEXT_COURSE && has_capability('local/fredkicomm
     ];
 }
 
-$PAGE->requires->js_call_amd('local_fredkicommander/chat', 'init', [['contextid' => $context->id]]);
+$PAGE->requires->js_call_amd('local_fredkicommander/chat', 'init', [
+    ['contextid' => $context->id, 'userid' => (int)$USER->id],
+]);
 
 $data = [
     'contextid' => $context->id,

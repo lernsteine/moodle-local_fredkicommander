@@ -1,5 +1,12 @@
 # Changes
 
+## 1.3.1 (2026-12-02)
+
+- The conversation and the text being typed are kept in the browser for 12 hours, so they survive opening the
+  chat in full size or reloading the page. "New chat" starts over.
+- Settings with a fixed list (e.g. the display format of a glossary) show their allowed values; FredKI® also
+  understands the label, e.g. "Full with author".
+
 ## 1.3.0 (2026-12-02)
 
 - New tools get_activity_settings and update_activity_setting: FredKI® can read and change the settings of every

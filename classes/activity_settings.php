@@ -92,6 +92,82 @@ class activity_settings {
     }
 
     /**
+     * Allowed values of a text setting with a fixed list of choices (e.g. the display format of a glossary).
+     *
+     * @param string $modname
+     * @param string $field
+     * @param string|null $current current value (helps to recognise a list of choices)
+     * @return array value => label (empty if the setting has no fixed list)
+     */
+    public static function choices(string $modname, string $field, ?string $current = null): array {
+        global $CFG;
+        $choices = [];
+        if ($modname === 'glossary' && $field === 'displayformat') {
+            require_once($CFG->dirroot . '/mod/glossary/lib.php');
+            foreach (glossary_get_available_formats() as $format) {
+                if (empty($format->visible)) {
+                    continue;
+                }
+                $key = 'displayformat' . $format->name;
+                $choices[$format->name] = get_string_manager()->string_exists($key, 'mod_glossary')
+                    ? get_string($key, 'mod_glossary') : $format->name;
+            }
+            return $choices;
+        }
+        if ($modname === 'forum' && $field === 'type') {
+            foreach (['general', 'eachuser', 'single', 'qanda', 'blog'] as $type) {
+                $choices[$type] = get_string($type . 'forum', 'mod_forum');
+            }
+            return $choices;
+        }
+        // Generic: language strings "<field><value>" of the plugin, if the current value is one of them.
+        if ($current === null || $current === '' || !preg_match('/^[a-z0-9]+$/', $current)) {
+            return [];
+        }
+        $strings = get_string_manager()->load_component_strings('mod_' . $modname, current_language());
+        if (!isset($strings[$field . $current])) {
+            return [];
+        }
+        foreach ($strings as $key => $label) {
+            if (strpos($key, $field) !== 0) {
+                continue;
+            }
+            $value = substr($key, strlen($field));
+            $noise = in_array($value, ['help', 'desc', 'setup', 'link', 'default'], true);
+            if (!$noise && preg_match('/^[a-z0-9]{2,}$/', $value)) {
+                $choices[$value] = strip_tags($label);
+            }
+        }
+        return $choices;
+    }
+
+    /**
+     * Finds the value of a choice from a value or a label (e.g. "Vollständig mit Autor" -> "fullwithauthor").
+     *
+     * @param array $choices value => label
+     * @param string $value
+     * @return string|null
+     */
+    public static function match_choice(array $choices, string $value): ?string {
+        $value = trim($value);
+        if (array_key_exists($value, $choices)) {
+            return (string)$value;
+        }
+        $needle = \core_text::strtolower($value);
+        foreach ($choices as $key => $label) {
+            if (\core_text::strtolower(trim($label)) === $needle || strtolower((string)$key) === $needle) {
+                return (string)$key;
+            }
+        }
+        foreach ($choices as $key => $label) {
+            if ($needle !== '' && strpos(\core_text::strtolower($label), $needle) !== false) {
+                return (string)$key;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Cleans a new value according to the column type.
      *
      * @param \database_column_info $column

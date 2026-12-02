@@ -29,6 +29,8 @@ const KEYS = [
     'agenttimeout', 'errordetails', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo',
     'discarded', 'lookedup', 'executing', 'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped',
 ];
+/** How long a conversation is kept in the browser (12 hours). */
+const KEEP = 12 * 60 * 60 * 1000;
 const S = {};
 
 /**
@@ -55,6 +57,7 @@ const el = (tag, className, text) => {
  *
  * @param {Object} config
  * @param {Number} config.contextid
+ * @param {Number} config.userid
  */
 export const init = async(config) => {
     const root = document.querySelector('[data-region="fredkicommander"]');
@@ -73,6 +76,21 @@ export const init = async(config) => {
     const history = [];
     let busy = false;
 
+    // The conversation is kept in the browser, so it survives opening the chat in full size or reloading the page.
+    const storekey = 'local_fredkicommander_' + (config.userid || 0) + '_' + config.contextid;
+    const storage = (() => {
+        try {
+            const test = '__fka';
+            window.localStorage.setItem(test, test);
+            window.localStorage.removeItem(test);
+            return window.localStorage;
+        } catch (e) {
+            return null;
+        }
+    })();
+    const newchat = root.querySelector('[data-action="newchat"]');
+    let restoring = false;
+
     const scroll = () => {
         messages.scrollTop = messages.scrollHeight;
     };
@@ -82,6 +100,33 @@ export const init = async(config) => {
     const hideEmpty = () => {
         if (empty) {
             empty.remove();
+        }
+    };
+
+    const save = () => {
+        if (!storage || restoring) {
+            return;
+        }
+        const hasmessages = !messages.querySelector('[data-region="empty"]') && messages.children.length > 0;
+        if (newchat) {
+            newchat.hidden = !hasmessages;
+        }
+        try {
+            if (!hasmessages && !input.value) {
+                storage.removeItem(storekey);
+                return;
+            }
+            const copy = messages.cloneNode(true);
+            copy.querySelectorAll('.fka-typing, .fka-actions').forEach((node) => node.remove());
+            storage.setItem(storekey, JSON.stringify({
+                time: Date.now(),
+                html: hasmessages ? copy.innerHTML : '',
+                history,
+                draft: input.value,
+                contextid: config.contextid,
+            }));
+        } catch (e) {
+            // Storage full or not allowed: the chat still works, it is just not kept.
         }
     };
 
@@ -143,6 +188,7 @@ export const init = async(config) => {
         while (history.length > 12) {
             history.shift();
         }
+        save();
     };
 
     const undo = (button, logid) => {
@@ -170,6 +216,7 @@ export const init = async(config) => {
             if (result.ok && result.revertible) {
                 const button = el('button', 'btn btn-link btn-sm fka-undo', S.undo);
                 button.type = 'button';
+                button.dataset.logid = result.logid;
                 button.addEventListener('click', () => undo(button, result.logid));
                 item.appendChild(button);
             }
@@ -326,6 +373,7 @@ export const init = async(config) => {
         hideEmpty();
         messages.appendChild(el('div', 'fka-divider', S.scopeswitched + ' ' + (label || '')));
         scroll();
+        save();
         input.focus();
     };
 
@@ -348,4 +396,74 @@ export const init = async(config) => {
             form.requestSubmit();
         }
     });
+
+    const restore = () => {
+        if (!storage) {
+            return;
+        }
+        let saved = null;
+        try {
+            saved = JSON.parse(storage.getItem(storekey) || 'null');
+        } catch (e) {
+            saved = null;
+        }
+        if (!saved || !saved.time || Date.now() - saved.time > KEEP) {
+            storage.removeItem(storekey);
+            return;
+        }
+        restoring = true;
+        if (saved.html) {
+            messages.innerHTML = saved.html;
+            messages.querySelectorAll('.fka-undo[data-logid]').forEach((button) => {
+                button.disabled = false;
+                button.addEventListener('click', () => undo(button, parseInt(button.dataset.logid, 10)));
+            });
+            messages.querySelectorAll('.fka-plan:not(.fka-done)').forEach((card) => {
+                if (!card.querySelector('.fka-results')) {
+                    card.appendChild(el('div', 'fka-status', S.discarded));
+                }
+            });
+        }
+        (saved.history || []).forEach((entry) => history.push(entry));
+        if (saved.draft) {
+            input.value = saved.draft;
+        }
+        const tab = root.querySelector('[data-action="scope"][data-contextid="' + parseInt(saved.contextid, 10) + '"]');
+        if (tab && !tab.classList.contains('active')) {
+            config.contextid = parseInt(saved.contextid, 10);
+            root.querySelectorAll('[data-action="scope"]').forEach((other) => {
+                other.classList.toggle('active', other === tab);
+                other.setAttribute('aria-pressed', other === tab ? 'true' : 'false');
+            });
+        }
+        restoring = false;
+        autosize();
+        scroll();
+        save();
+    };
+
+    if (newchat) {
+        newchat.addEventListener('click', () => {
+            if (busy) {
+                return;
+            }
+            history.length = 0;
+            messages.replaceChildren();
+            if (empty) {
+                messages.appendChild(empty);
+            }
+            input.value = '';
+            autosize();
+            if (storage) {
+                storage.removeItem(storekey);
+            }
+            newchat.hidden = true;
+            input.focus();
+        });
+    }
+
+    restore();
+    new MutationObserver(save).observe(messages, {childList: true, subtree: true, characterData: true});
+    input.addEventListener('input', save);
+    window.addEventListener('pagehide', save);
 };

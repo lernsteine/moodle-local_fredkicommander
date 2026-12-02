@@ -180,6 +180,21 @@ final class tools_test extends \advanced_testcase {
             }
         }
 
+        // Choices: the display format can be given by value or by label.
+        $read = registry::get($chat, 'get_activity_settings')->run(['cmid' => $glossary->cmid]);
+        $display = array_values(array_filter($read['result']['settings'], fn($s) => $s['field'] === 'displayformat'))[0];
+        $this->assertArrayHasKey('fullwithauthor', $display['choices']);
+        $label = get_string('displayformatfullwithauthor', 'mod_glossary');
+        $this->run_plan($chat, [['tool' => 'update_activity_setting', 'args' => ['cmid' => $glossary->cmid,
+            'field' => 'displayformat', 'value' => $label]]]);
+        $this->assertEquals('fullwithauthor', $DB->get_field('glossary', 'displayformat', ['id' => $glossary->id]));
+        try {
+            $tool->preview(['cmid' => $glossary->cmid, 'field' => 'displayformat', 'value' => 'nonsense']);
+            $this->fail('Unknown display format must be refused');
+        } catch (\moodle_exception $e) {
+            $this->assertEquals('invalidchoice', $e->errorcode);
+        }
+
         // Due dates of an assignment.
         $assign = $this->getDataGenerator()->create_module('assign', ['course' => $course->id]);
         $this->run_plan($chat, [['tool' => 'update_activity_setting', 'args' => ['cmid' => $assign->cmid,
