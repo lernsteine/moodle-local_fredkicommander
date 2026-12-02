@@ -79,13 +79,13 @@ class update_activity_setting extends base {
         } else {
             $columns = activity_settings::columns($cm->modname);
             if (!isset($columns[$field])) {
-                throw new moodle_exception('unknownactivitysetting', 'local_fredkicommander', '',
-                    (object)['field' => $field, 'type' => $cm->modname]);
+                $a = (object)['field' => $field, 'type' => $cm->modname];
+                throw new moodle_exception('unknownactivitysetting', 'local_fredkicommander', '', $a);
             }
             $column = $columns[$field];
             $value = $args['value'];
-            if (in_array($column->meta_type, ['I', 'R'], true) && preg_match('/^\d{1,2}\.\d{1,2}\.\d{4}|^\d{4}-\d{2}-\d{2}/',
-                    trim($value))) {
+            $isdate = preg_match('/^\d{1,2}\.\d{1,2}\.\d{4}|^\d{4}-\d{2}-\d{2}/', trim($value));
+            if ($isdate && in_array($column->meta_type, ['I', 'R'], true)) {
                 $value = (string)$this->parse_date($value);
             }
             $old = $instance->$field;

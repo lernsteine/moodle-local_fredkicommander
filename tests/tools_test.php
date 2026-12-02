@@ -170,10 +170,14 @@ final class tools_test extends \advanced_testcase {
         $this->assertEquals(0, $DB->get_field('course_modules', 'groupmode', ['id' => $glossary->cmid]));
 
         // Protected or unknown fields are refused.
+        $tool = registry::get($chat, 'update_activity_setting');
         foreach (['course', 'nosuchfield'] as $field) {
-            $results = plan::execute($chat, [['tool' => 'update_activity_setting', 'args' => ['cmid' => $glossary->cmid,
-                'field' => $field, 'value' => '1']]]);
-            $this->assertFalse($results[0]['ok'], $field);
+            try {
+                $tool->preview(['cmid' => $glossary->cmid, 'field' => $field, 'value' => '1']);
+                $this->fail('Field ' . $field . ' must be refused');
+            } catch (\moodle_exception $e) {
+                $this->assertEquals('unknownactivitysetting', $e->errorcode);
+            }
         }
 
         // Due dates of an assignment.
