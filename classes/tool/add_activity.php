@@ -143,7 +143,8 @@ class add_activity extends base {
         } else if ($args['type'] === 'url') {
             $info->externalurl = $args['url'];
             $info->display = RESOURCELIB_DISPLAY_AUTO;
-            $info->printintro = 1;        } else if ($args['type'] === 'forum') {
+            $info->printintro = 1;
+        } else if ($args['type'] === 'forum') {
             $info->type = 'general';
             $info->forcesubscribe = 0;
             $info->trackingtype = 1;
@@ -196,14 +197,14 @@ class add_activity extends base {
             $info->assignsubmission_file_filetypes = '';
             $info->assignfeedback_comments_enabled = 1;
         }
-        $result = create_module($info);
-        return [
+            $result = create_module($info);
+            return [
             'result' => ['cmid' => (int)$result->coursemodule, 'courseid' => (int)$course->id],
             'summary' => get_string('done_add_activity', 'local_fredkicommander', (object)[
                 'type' => get_string('modulename', 'mod_' . $args['type']),
                 'name' => $args['name'] ?? '', 'course' => format_string($course->fullname)]),
             'undo' => ['cmid' => (int)$result->coursemodule],
-        ];
+            ];
     }
 
     /**

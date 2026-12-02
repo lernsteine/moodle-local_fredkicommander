@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class set_activity_visibility extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      *
@@ -81,8 +80,11 @@ class set_activity_visibility extends base {
      */
     public function preview(array $args): string {
         [$course, $cm] = $this->load($args);
-        return get_string($args['visible'] ? 'tool_activity_show' : 'tool_activity_hide', 'local_fredkicommander',
-            (object)['name' => format_string($cm->name), 'course' => format_string($course->fullname)]);
+        return get_string(
+            $args['visible'] ? 'tool_activity_show' : 'tool_activity_hide',
+            'local_fredkicommander',
+            (object)['name' => format_string($cm->name), 'course' => format_string($course->fullname)]
+        );
     }
 
     /**

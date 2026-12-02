@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class role_assignment extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      *
@@ -105,9 +104,15 @@ class role_assignment extends base {
      */
     public function preview(array $args): string {
         [$context, $user, $role] = $this->load($args);
-        return get_string(empty($args['remove']) ? 'tool_role_assign' : 'tool_role_unassign', 'local_fredkicommander',
+        return get_string(
+            empty($args['remove']) ? 'tool_role_assign' : 'tool_role_unassign',
+            'local_fredkicommander',
             (object)['user' => fullname($user), 'role' => role_get_name($role, $context),
-                'where' => $context->get_context_name(false, true)]);
+            'where' => $context->get_context_name(
+                false,
+                true
+            )]
+        );
     }
 
     /**

@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class update_user extends base {
-
     /** Fields that may be changed. */
     const FIELDS = ['firstname', 'lastname', 'email', 'city', 'institution', 'department', 'suspended'];
 

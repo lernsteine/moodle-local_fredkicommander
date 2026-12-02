@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class group_member extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      *
@@ -95,8 +94,11 @@ class group_member extends base {
      */
     public function preview(array $args): string {
         [$course, $group, $user] = $this->load($args);
-        return get_string(empty($args['remove']) ? 'tool_group_add' : 'tool_group_remove', 'local_fredkicommander',
-            (object)['user' => fullname($user), 'group' => format_string($group->name)]);
+        return get_string(
+            empty($args['remove']) ? 'tool_group_add' : 'tool_group_remove',
+            'local_fredkicommander',
+            (object)['user' => fullname($user), 'group' => format_string($group->name)]
+        );
     }
 
     /**

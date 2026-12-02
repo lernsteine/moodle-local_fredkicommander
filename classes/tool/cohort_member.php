@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class cohort_member extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      *
@@ -97,8 +96,11 @@ class cohort_member extends base {
      */
     public function preview(array $args): string {
         [$cohort, $user] = $this->load($args);
-        return get_string(empty($args['remove']) ? 'tool_cohort_add' : 'tool_cohort_remove', 'local_fredkicommander',
-            (object)['user' => fullname($user), 'cohort' => format_string($cohort->name)]);
+        return get_string(
+            empty($args['remove']) ? 'tool_cohort_add' : 'tool_cohort_remove',
+            'local_fredkicommander',
+            (object)['user' => fullname($user), 'cohort' => format_string($cohort->name)]
+        );
     }
 
     /**

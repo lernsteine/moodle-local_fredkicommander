@@ -24,7 +24,6 @@ namespace local_fredkicommander\tool;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class list_cohorts extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      *

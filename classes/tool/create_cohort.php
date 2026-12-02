@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class create_cohort extends base {
-
     /**
      * Short English description of the tool for FredKI®.
      *

@@ -128,8 +128,10 @@ class course_overview extends base {
             'participants' => count_enrolled_users($context),
             'sections' => $sections,
             'blocks' => $blocks,
-            'groups' => array_values(array_map(fn($g) => ['id' => (int)$g->id, 'name' => format_string($g->name)],
-                groups_get_all_groups($course->id))),
+            'groups' => array_values(array_map(
+                fn($g) => ['id' => (int)$g->id, 'name' => format_string($g->name)],
+                groups_get_all_groups($course->id)
+            )),
         ], 'summary' => '', 'undo' => null];
     }
 }

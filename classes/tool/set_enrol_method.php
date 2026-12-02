@@ -26,7 +26,6 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class set_enrol_method extends base {
-
     /** Supported methods. */
     const METHODS = ['self', 'guest'];
 
@@ -93,8 +92,11 @@ class set_enrol_method extends base {
      */
     public function preview(array $args): string {
         [$course] = $this->load($args);
-        return get_string($args['enabled'] ? 'tool_enrolmethod_on' : 'tool_enrolmethod_off', 'local_fredkicommander',
-            (object)['method' => get_string('pluginname', 'enrol_' . $args['method']), 'course' => format_string($course->fullname)]);
+        return get_string(
+            $args['enabled'] ? 'tool_enrolmethod_on' : 'tool_enrolmethod_off',
+            'local_fredkicommander',
+            (object)['method' => get_string('pluginname', 'enrol_' . $args['method']), 'course' => format_string($course->fullname)]
+        );
     }
 
     /**
@@ -127,8 +129,11 @@ class set_enrol_method extends base {
             'course' => format_string($course->fullname)];
         return [
             'result' => ['instanceid' => (int)$instance->id, 'courseid' => (int)$course->id],
-            'summary' => get_string($args['enabled'] ? 'done_enrolmethod_on' : 'done_enrolmethod_off',
-                'local_fredkicommander', $a),
+            'summary' => get_string(
+                $args['enabled'] ? 'done_enrolmethod_on' : 'done_enrolmethod_off',
+                'local_fredkicommander',
+                $a
+            ),
             'undo' => ['instanceid' => (int)$instance->id, 'created' => $created, 'old' => $old],
         ];
     }

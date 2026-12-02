@@ -27,7 +27,6 @@ namespace local_fredkicommander;
  * @covers     \local_fredkicommander\logger
  */
 final class tools_test extends \advanced_testcase {
-
     /**
      * Runs a plan and checks that every step worked.
      *
@@ -171,8 +170,11 @@ final class tools_test extends \advanced_testcase {
         $annanow = $DB->get_record('user', ['id' => $anna->id]);
         $this->assertEquals('Köln', $annanow->city);
         $this->assertEquals(1, $annanow->suspended);
-        $this->assertTrue(user_has_role_assignment($anna->id, $DB->get_field('role', 'id', ['shortname' => 'manager']),
-            $sys->id));
+        $this->assertTrue(user_has_role_assignment(
+            $anna->id,
+            $DB->get_field('role', 'id', ['shortname' => 'manager']),
+            $sys->id
+        ));
         $this->assertTrue(is_enrolled($coursecontext, $berta));
         $self = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'self'], '*', MUST_EXIST);
         $this->assertEquals(ENROL_INSTANCE_ENABLED, $self->status);
