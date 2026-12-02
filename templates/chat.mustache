@@ -26,6 +26,7 @@
         "configured": true,
         "intro": "What should I set up in Moodle for you?",
         "scopelabel": "Website",
+        "scopename": "Website",
         "hasscopes": true,
         "scopes": [
             {"contextid": 2, "label": "This course", "divider": "Course A", "active": true},
@@ -86,6 +87,11 @@
                     data-contextid="{{contextid}}" data-label="{{divider}}"
                     aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}">{{label}}</button>
                 {{/scopes}}
+            </div>
+            {{/hasscopes}}
+            {{^hasscopes}}
+            <div class="fka-scope-tabs fka-scope-fixed">
+                <span class="fka-scope-tab active">{{scopename}}</span>
             </div>
             {{/hasscopes}}
         </div>

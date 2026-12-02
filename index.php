@@ -82,6 +82,9 @@ $data = [
     'scopelabel' => $scopelabel,
     'hasscopes' => !empty($scopes),
     'scopes' => $scopes,
+    // Without a switch the chat still shows where it works.
+    'scopename' => get_string($context->contextlevel == CONTEXT_COURSE ? 'scopetabcourse' : 'scopetabsite',
+        'local_fredkicommander'),
     'logurl' => has_capability('local/fredkicommander:viewlog', context_system::instance())
         ? (new moodle_url('/local/fredkicommander/log.php'))->out(false) : '',
     'settingsurl' => has_capability('moodle/site:config', context_system::instance())

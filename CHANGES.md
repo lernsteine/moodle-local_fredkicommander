@@ -1,5 +1,9 @@
 # Changes
 
+## 1.4.1 (2026-12-02)
+
+- Without the course/website switch the chat shows where it works ("Website" or "This course").
+
 ## 1.4.0 (2026-12-02)
 
 - History (Chronik): conversations are saved per user and per place (site or course) and can be opened again

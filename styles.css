@@ -386,6 +386,11 @@
     transition: background-color 0.2s, color 0.2s;
 }
 
+.local-fredkicommander .fka-scope-fixed .fka-scope-tab {
+    display: inline-block;
+    cursor: default;
+}
+
 .local-fredkicommander .fka-scope-tab.active {
     background: var(--fka-primary);
     color: #fff;
