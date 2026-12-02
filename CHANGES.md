@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.1 (2026-12-02)
+
+* Fixed: after the first answer the input field stayed locked.
+* FredKI® chooses sensible defaults for missing details instead of asking back.
+
 ## 1.1.0 (2026-12-02)
 
 * New tools: site-wide groups (cohorts: create, members, enrol into a course), change and suspend users,

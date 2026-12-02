@@ -147,7 +147,7 @@ export const init = async(config) => {
 
     const undo = (button, logid) => {
         button.disabled = true;
-        Ajax.call([{methodname: 'local_fredkicommander_revert', args: {logid}}])[0]
+        Promise.resolve(Ajax.call([{methodname: 'local_fredkicommander_revert', args: {logid}}])[0])
             .then((response) => {
                 button.replaceWith(el('span', 'fka-undone', response.message));
                 remember('assistant', response.message);
@@ -192,7 +192,7 @@ export const init = async(config) => {
     const execute = (card, plan) => {
         const actions = card.querySelector('.fka-actions');
         actions.replaceChildren(el('span', 'fka-status', S.executing));
-        Ajax.call([{methodname: 'local_fredkicommander_execute', args: {contextid: config.contextid, plan}}])[0]
+        Promise.resolve(Ajax.call([{methodname: 'local_fredkicommander_execute', args: {contextid: config.contextid, plan}}])[0])
             .then((response) => {
                 actions.remove();
                 renderResults(card, response.results);
@@ -274,8 +274,8 @@ export const init = async(config) => {
         setBusy(true);
         const previous = JSON.stringify(history);
         remember('user', text);
-        Ajax.call([{methodname: 'local_fredkicommander_chat',
-            args: {contextid: config.contextid, message: text, history: previous}}])[0]
+        Promise.resolve(Ajax.call([{methodname: 'local_fredkicommander_chat',
+            args: {contextid: config.contextid, message: text, history: previous}}])[0])
             .then((response) => {
                 thinking.remove();
                 if (response.reads.length) {
