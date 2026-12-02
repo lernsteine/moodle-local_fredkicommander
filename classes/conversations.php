@@ -40,8 +40,14 @@ class conversations {
     public static function list(int $contextid): array {
         global $DB, $USER;
         $params = ['userid' => $USER->id, 'contextid' => $contextid];
-        $records = $DB->get_records('local_fredkicommander_conv', $params, 'timemodified DESC', 'id, title, timemodified', 0,
-            self::KEEP);
+        $records = $DB->get_records(
+            'local_fredkicommander_conv',
+            $params,
+            'timemodified DESC',
+            'id, title, timemodified',
+            0,
+            self::KEEP
+        );
         $list = [];
         foreach ($records as $record) {
             $list[] = ['id' => (int)$record->id, 'title' => $record->title, 'timemodified' => (int)$record->timemodified];
