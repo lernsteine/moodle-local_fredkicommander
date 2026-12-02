@@ -70,7 +70,15 @@ class chat extends external_api {
         $history = json_decode($params['history'], true);
         $history = is_array($history) ? $history : [];
 
-        $answer = (new agent($context))->ask($message, $history);
+        try {
+            $answer = (new agent($context))->ask($message, $history);
+        } catch (\moodle_exception $e) {
+            if (!in_array($e->errorcode, ['agenterror', 'agenthtml', 'notconfigured'], true)) {
+                throw $e;
+            }
+            // Connection problems are shown as a readable answer in the chat.
+            $answer = ['reply' => $e->getMessage(), 'reads' => [], 'steps' => [], 'plan' => [], 'valid' => true, 'raw' => ''];
+        }
 
         // Carry out the plan right away if configured and every step is valid.
         $results = [];

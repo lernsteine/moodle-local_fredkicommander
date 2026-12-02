@@ -342,7 +342,7 @@ TXT;
     protected function call(array $messages): string {
         global $CFG;
         require_once($CFG->libdir . '/filelib.php');
-        $endpoint = trim((string)get_config('local_fredkicommander', 'endpoint'));
+        $endpoint = self::endpoint();
         $apikey = trim((string)get_config('local_fredkicommander', 'apikey'));
         if ($endpoint === '') {
             throw new moodle_exception('notconfigured', 'local_fredkicommander');
@@ -361,19 +361,52 @@ TXT;
             'stream' => false,
             'temperature' => 0.1,
         ], JSON_UNESCAPED_UNICODE);
-        $response = $curl->post($endpoint, $body);
+        $response = (string)$curl->post($endpoint, $body);
         $info = $curl->get_info();
         $code = (int)($info['http_code'] ?? 0);
-        if ($curl->get_errno() || $code >= 400 || $code === 0) {
-            $detail = $curl->get_errno() ? $curl->error : 'HTTP ' . $code . ' ' . shorten_text(strip_tags((string)$response), 200);
-            throw new moodle_exception('agenterror', 'local_fredkicommander', '', $detail);
+        if ($curl->get_errno() || $code === 0) {
+            $detail = $curl->get_errno() ? $curl->error : self::plain_short($response);
+            throw new moodle_exception('agenterror', 'local_fredkicommander', '', $endpoint . ' – ' . $detail);
         }
-        $data = json_decode((string)$response, true);
+        if (preg_match('~^\s*<~', $response)) {
+            // A web page instead of data: almost always a wrong endpoint URL.
+            throw new moodle_exception('agenthtml', 'local_fredkicommander', '', $endpoint);
+        }
+        if ($code >= 400) {
+            throw new moodle_exception('agenterror', 'local_fredkicommander', '',
+                $endpoint . ' – HTTP ' . $code . ' ' . self::plain_short($response));
+        }
+        $data = json_decode($response, true);
         $content = $data['choices'][0]['message']['content'] ?? null;
         if (!is_string($content)) {
-            throw new moodle_exception('agenterror', 'local_fredkicommander', '', shorten_text((string)$response, 200));
+            throw new moodle_exception('agenterror', 'local_fredkicommander', '',
+                $endpoint . ' – ' . self::plain_short($response));
         }
         return $content;
+    }
+
+    /**
+     * The configured endpoint; "/chat/completions" is added if it is missing.
+     *
+     * @return string
+     */
+    public static function endpoint(): string {
+        $endpoint = rtrim(trim((string)get_config('local_fredkicommander', 'endpoint')), '/');
+        if ($endpoint !== '' && !preg_match('~/chat/completions$~', $endpoint)) {
+            $endpoint .= '/chat/completions';
+        }
+        return $endpoint;
+    }
+
+    /**
+     * Short plain text of a response for error messages.
+     *
+     * @param string $response
+     * @return string
+     */
+    protected static function plain_short(string $response): string {
+        $text = preg_replace('~\s+~u', ' ', self::plain($response));
+        return \core_text::substr($text, 0, 200);
     }
 
     /**

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.4 (2026-12-02)
+
+* "/chat/completions" is added to the endpoint URL automatically, so the "Base URL" of the agent works as well.
+* If the endpoint answers with a web page, the chat says clearly that the endpoint URL has to be checked.
+* Connection problems are shown as a readable answer in the chat, including the address used.
+
 ## 1.0.3 (2026-12-02)
 
 * Errors of the request are shown as readable text with technical details.

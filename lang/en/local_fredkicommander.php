@@ -24,7 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$string['agenterror'] = 'FredKI® could not be reached or sent an invalid answer: {$a}';
+$string['agenterror'] = 'FredKI® could not be reached or sent an unusable answer: {$a}';
+$string['agenthtml'] = 'FredKI® answered with a web page instead of data. Please check the endpoint URL in the settings of FredKI® Commander: it must be the API address of the agent ending with /chat/completions (the "Base URL" from the API access of the agent works too). Address used: {$a}';
 $string['agenttimeout'] = 'FredKI® took too long to answer or could not be reached. Please try again, or ask for a smaller step.';
 $string['apikey'] = 'API key';
 $string['apikey_desc'] = 'Sent as "Authorization: Bearer …".';
@@ -62,7 +63,7 @@ $string['done_update_course'] = 'Course "{$a->course}" changed: {$a->changes}';
 $string['done_update_section'] = 'Section {$a->section} in "{$a->course}" changed.';
 $string['emptyreply'] = 'FredKI® did not send an answer. Please rephrase your instruction.';
 $string['endpoint'] = 'Endpoint URL';
-$string['endpoint_desc'] = 'Full URL of the chat completions endpoint, e.g. https://fredki.example.com/chat/api/APPLICATION-ID/chat/completions';
+$string['endpoint_desc'] = 'API address of the agent, e.g. https://fredki.example.com/chat/api/AGENT-ID/chat/completions. The "Base URL" from the API access of the agent works too, /chat/completions is added automatically.';
 $string['errordetails'] = 'Technical details';
 $string['execute'] = 'Carry out';
 $string['executed'] = 'Done.';
