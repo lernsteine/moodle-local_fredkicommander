@@ -30,8 +30,12 @@ use moodle_exception;
 class document {
     /** Largest accepted file in bytes. */
     const MAXBYTES = 20 * 1024 * 1024;
-    /** Most characters of a document handed to FredKI®. */
-    const MAXCHARS = 12000;
+    /** Most characters of a document that are kept (about 100 pages). */
+    const MAXCHARS = 250000;
+    /** Default number of characters handed to FredKI® per instruction. */
+    const BUDGET = 12000;
+    /** Size of the parts a long document is divided into. */
+    const CHUNK = 1500;
     /** Accepted file extensions. */
     const EXTENSIONS = ['pdf', 'docx', 'odt', 'pptx', 'odp', 'txt', 'md', 'html', 'htm'];
 
@@ -79,7 +83,7 @@ class document {
     }
 
     /**
-     * Shortens the text to the size FredKI® can work with.
+     * Shortens the text to the size that is kept.
      *
      * @param string $text
      * @return array [text, whether it was shortened]
@@ -89,6 +93,95 @@ class document {
             return [$text, false];
         }
         return [\core_text::substr($text, 0, self::MAXCHARS), true];
+    }
+
+    /**
+     * The parts of a long document that fit an instruction best, within a character budget.
+     *
+     * Parts that share words with the instruction come first (e.g. "questions about the method"). Without such words
+     * (e.g. "create a test") the parts are spread evenly over the whole document. The order of the document is kept.
+     *
+     * @param string $text whole text
+     * @param string[] $words words of the instruction (lower case)
+     * @param int $budget maximum characters
+     * @return string
+     */
+    public static function excerpt(string $text, array $words, int $budget): string {
+        if (\core_text::strlen($text) <= $budget) {
+            return $text;
+        }
+        $chunks = self::chunks($text);
+        $count = count($chunks);
+        $scores = [];
+        foreach ($chunks as $i => $chunk) {
+            $lower = \core_text::strtolower($chunk);
+            $score = 0;
+            foreach ($words as $word) {
+                $score += substr_count($lower, $word);
+            }
+            $scores[$i] = $score;
+        }
+        $order = [];
+        if (max($scores) > 0) {
+            arsort($scores);
+            $order = array_keys(array_filter($scores, fn($s) => $s > 0));
+        }
+        // Fill up (or start) with parts spread evenly over the document.
+        $average = max(1, (int)(\core_text::strlen($text) / $count));
+        $slots = max(1, (int)floor($budget / $average));
+        for ($k = 0; $k < $slots; $k++) {
+            $order[] = (int)floor($k * $count / $slots);
+        }
+        $chosen = [];
+        $used = 0;
+        foreach (array_unique($order) as $i) {
+            $length = \core_text::strlen($chunks[$i]) + 30;
+            if ($used + $length > $budget) {
+                continue;
+            }
+            $chosen[] = $i;
+            $used += $length;
+        }
+        sort($chosen);
+        $parts = [];
+        foreach ($chosen as $i) {
+            $parts[] = '[Part ' . ($i + 1) . ' of ' . $count . "]\n" . $chunks[$i];
+        }
+        return implode("\n[...]\n", $parts);
+    }
+
+    /**
+     * Divides a text into parts of about CHUNK characters along paragraphs.
+     *
+     * @param string $text
+     * @return string[]
+     */
+    protected static function chunks(string $text): array {
+        $chunks = [];
+        $current = '';
+        foreach (preg_split('~\n\s*\n|\n(?=\S)~u', $text) as $paragraph) {
+            $paragraph = trim($paragraph);
+            if ($paragraph === '') {
+                continue;
+            }
+            while (\core_text::strlen($paragraph) > self::CHUNK) {
+                if ($current !== '') {
+                    $chunks[] = $current;
+                    $current = '';
+                }
+                $chunks[] = \core_text::substr($paragraph, 0, self::CHUNK);
+                $paragraph = \core_text::substr($paragraph, self::CHUNK);
+            }
+            if ($current !== '' && \core_text::strlen($current) + \core_text::strlen($paragraph) > self::CHUNK) {
+                $chunks[] = $current;
+                $current = '';
+            }
+            $current .= ($current === '' ? '' : "\n") . $paragraph;
+        }
+        if ($current !== '') {
+            $chunks[] = $current;
+        }
+        return $chunks ?: [$text];
     }
 
     /**

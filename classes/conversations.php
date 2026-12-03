@@ -29,7 +29,7 @@ class conversations {
     /** Conversations kept per user and place; older ones are deleted. */
     const KEEP = 50;
     /** Maximum size of one conversation in bytes. */
-    const MAXSIZE = 400000;
+    const MAXSIZE = 1500000;
 
     /**
      * Conversations of the current user in a context, newest first.

@@ -43,9 +43,22 @@ final class quiz_questions_test extends \advanced_testcase {
         } catch (\moodle_exception $e) {
             $this->assertEquals('documenttype', $e->errorcode);
         }
-        [$short, $shortened] = document::limit(str_repeat('Wort ', 5000));
+        [$short, $shortened] = document::limit(str_repeat('Wort ', 60000));
         $this->assertTrue($shortened);
         $this->assertEquals(document::MAXCHARS, \core_text::strlen($short));
+
+        // Long documents: parts that fit the instruction, otherwise parts spread over the document.
+        $long = '';
+        for ($i = 1; $i <= 100; $i++) {
+            $extra = $i == 77 ? 'Die Methodik nutzt Interviews.' : '';
+            $long .= "Kapitel $i\n" . str_repeat("Allgemeiner Text zu Kapitel $i. ", 30) . $extra . "\n\n";
+        }
+        $spread = document::excerpt($long, [], 12000);
+        $this->assertLessThanOrEqual(12000, \core_text::strlen($spread));
+        $this->assertStringContainsString('Kapitel 1', $spread);
+        $this->assertMatchesRegularExpression('~\[Part (8\d|9\d) of~', $spread);
+        $this->assertStringContainsString('Interviews', document::excerpt($long, ['methodik'], 12000));
+        $this->assertEquals('kurz', document::excerpt('kurz', [], 12000));
     }
 
     /**

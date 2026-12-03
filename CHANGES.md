@@ -1,5 +1,10 @@
 # Changes
 
+## 1.5.1 (2026-12-03)
+
+- Long documents (up to about 250,000 characters) are kept completely. For each instruction FredKI® gets the parts
+  that fit it best, or parts spread over the whole document. New setting "Document text per instruction".
+
 ## 1.5.0 (2026-12-03)
 
 - Attach a document (PDF, Word, LibreOffice, PowerPoint, text) to the chat with the paper clip or by drag and drop.

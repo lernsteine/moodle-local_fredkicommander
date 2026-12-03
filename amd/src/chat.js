@@ -29,7 +29,7 @@ import {getStrings} from "core/str";
 const KEYS = [
     'agenttimeout', 'errordetails', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo',
     'discarded', 'lookedup', 'executing', 'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped',
-    'deleteconversation', 'conversationtoolarge', 'attaching', 'attached', 'documentshortened', 'documentupload',
+    'deleteconversation', 'conversationtoolarge', 'attaching', 'attached', 'documentupload',
 ];
 const S = {};
 
@@ -169,7 +169,7 @@ export const init = async(config) => {
             return Promise.resolve();
         }
         const data = JSON.stringify({entries, history, contextid: config.contextid,
-            document: doc ? {name: doc.name, text: doc.text, shortened: doc.shortened, announced: doc.announced} : null});
+            document: doc ? {name: doc.name, text: doc.text, info: doc.info, announced: doc.announced} : null});
         return call('local_fredkicommander_history', {action: 'save', contextid: homecontextid, id: conversationid, data})
             .then((response) => {
                 conversationid = response.id;
@@ -501,8 +501,7 @@ export const init = async(config) => {
         }
         attachment.hidden = false;
         attachmentname.textContent = doc.name;
-        const chars = Number(doc.text.length).toLocaleString();
-        attachmentinfo.textContent = doc.shortened ? S.documentshortened.replace('{$a}', chars) : '';
+        attachmentinfo.textContent = doc.info || '';
     };
 
     const removeDocument = () => {
@@ -533,7 +532,7 @@ export const init = async(config) => {
             if (result.error || typeof result.text !== 'string') {
                 throw new Error(result.error || S.documentupload);
             }
-            doc = {name: result.name, text: result.text, shortened: !!result.shortened, announced: false};
+            doc = {name: result.name, text: result.text, info: result.info || '', announced: false};
             showDocument();
             save();
             input.focus();

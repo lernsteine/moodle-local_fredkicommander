@@ -54,7 +54,16 @@ try {
     \core_php_time_limit::raise(120);
     $text = \local_fredkicommander\document::extract($file['tmp_name'], $name);
     [$text, $shortened] = \local_fredkicommander\document::limit($text);
-    $response = ['name' => $name, 'text' => $text, 'chars' => core_text::strlen($text), 'shortened' => $shortened];
+    $budget = (int)get_config('local_fredkicommander', 'documentchars') ?: \local_fredkicommander\document::BUDGET;
+    $chars = core_text::strlen($text);
+    $info = '';
+    if ($shortened) {
+        $maxchars = format_float(\local_fredkicommander\document::MAXCHARS, 0);
+        $info = get_string('documentshortened', 'local_fredkicommander', $maxchars);
+    } else if ($chars > $budget) {
+        $info = get_string('documentlong', 'local_fredkicommander', format_float($chars, 0));
+    }
+    $response = ['name' => $name, 'text' => $text, 'chars' => $chars, 'shortened' => $shortened, 'info' => $info];
 } catch (moodle_exception $e) {
     $response = ['error' => $e->getMessage()];
 }

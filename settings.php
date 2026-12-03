@@ -88,6 +88,14 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/documentchars',
+        get_string('documentchars', 'local_fredkicommander'),
+        get_string('documentchars_desc', 'local_fredkicommander'),
+        12000,
+        PARAM_INT
+    ));
+
     $settings->add(new admin_setting_configexecutable(
         'local_fredkicommander/pathtopdftotext',
         get_string('pathtopdftotext', 'local_fredkicommander'),
