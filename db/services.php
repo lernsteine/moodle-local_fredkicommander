@@ -48,11 +48,10 @@ $functions = [
     ],
     'local_fredkicommander_questions' => [
         'classname' => \local_fredkicommander\external\questions::class,
-        'description' => 'Writes a few quiz questions from the attached document and adds them to the quiz.',
+        'description' => 'Quiz questions from the attached document: start the background job, its progress, stop it.',
         'type' => 'write',
         'ajax' => true,
         'loginrequired' => true,
-        // Several batches may run at the same time.
         'readonlysession' => true,
     ],
     'local_fredkicommander_history' => [

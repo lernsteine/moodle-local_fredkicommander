@@ -55,6 +55,12 @@ class provider implements
             'data' => 'privacy:metadata:conv:data',
             'timemodified' => 'privacy:metadata:conv:timemodified',
         ], 'privacy:metadata:conv');
+        $collection->add_database_table('local_fredkicommander_job', [
+            'userid' => 'privacy:metadata:job:userid',
+            'document' => 'privacy:metadata:job:document',
+            'focus' => 'privacy:metadata:job:focus',
+            'timecreated' => 'privacy:metadata:job:timecreated',
+        ], 'privacy:metadata:job');
         $collection->add_external_location_link('fredki', [
             'message' => 'privacy:metadata:fredki:message',
             'history' => 'privacy:metadata:fredki:history',
@@ -79,6 +85,10 @@ class provider implements
             'SELECT DISTINCT contextid FROM {local_fredkicommander_conv} WHERE userid = :userid',
             ['userid' => $userid]
         );
+        $contextlist->add_from_sql(
+            'SELECT DISTINCT contextid FROM {local_fredkicommander_job} WHERE userid = :userid',
+            ['userid' => $userid]
+        );
         return $contextlist;
     }
 
@@ -96,6 +106,11 @@ class provider implements
         $userlist->add_from_sql(
             'userid',
             'SELECT userid FROM {local_fredkicommander_conv} WHERE contextid = :contextid',
+            ['contextid' => $userlist->get_context()->id]
+        );
+        $userlist->add_from_sql(
+            'userid',
+            'SELECT userid FROM {local_fredkicommander_job} WHERE contextid = :contextid',
             ['contextid' => $userlist->get_context()->id]
         );
     }
@@ -120,12 +135,17 @@ class provider implements
                 $chats[] = ['title' => $r->title, 'data' => $r->data, 'timecreated' => transform::datetime($r->timecreated),
                     'timemodified' => transform::datetime($r->timemodified)];
             }
-            if (!$data && !$chats) {
+            $jobs = [];
+            foreach ($DB->get_records('local_fredkicommander_job', $params, 'id') as $r) {
+                $jobs[] = ['cmid' => $r->cmid, 'total' => $r->total, 'done' => $r->done, 'status' => $r->status,
+                    'focus' => $r->focus, 'document' => $r->document, 'timecreated' => transform::datetime($r->timecreated)];
+            }
+            if (!$data && !$chats && !$jobs) {
                 continue;
             }
             writer::with_context($context)->export_data(
                 [get_string('pluginname', 'local_fredkicommander')],
-                (object)['changes' => $data, 'conversations' => $chats]
+                (object)['changes' => $data, 'conversations' => $chats, 'questionjobs' => $jobs]
             );
         }
     }
@@ -139,6 +159,7 @@ class provider implements
         global $DB;
         $DB->delete_records('local_fredkicommander_log', ['contextid' => $context->id]);
         $DB->delete_records('local_fredkicommander_conv', ['contextid' => $context->id]);
+        $DB->delete_records('local_fredkicommander_job', ['contextid' => $context->id]);
     }
 
     /**
@@ -152,6 +173,7 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             $DB->delete_records('local_fredkicommander_log', ['userid' => $userid, 'contextid' => $context->id]);
             $DB->delete_records('local_fredkicommander_conv', ['userid' => $userid, 'contextid' => $context->id]);
+            $DB->delete_records('local_fredkicommander_job', ['userid' => $userid, 'contextid' => $context->id]);
         }
     }
 
@@ -167,5 +189,6 @@ class provider implements
         $params['contextid'] = $context->id;
         $DB->delete_records_select('local_fredkicommander_log', "contextid = :contextid AND userid $insql", $params);
         $DB->delete_records_select('local_fredkicommander_conv', "contextid = :contextid AND userid $insql", $params);
+        $DB->delete_records_select('local_fredkicommander_job', "contextid = :contextid AND userid $insql", $params);
     }
 }

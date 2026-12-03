@@ -33,7 +33,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
      */
     public function test_get_metadata(): void {
         $collection = provider::get_metadata(new collection('local_fredkicommander'));
-        $this->assertCount(3, $collection->get_collection());
+        $this->assertCount(4, $collection->get_collection());
     }
 
     /**

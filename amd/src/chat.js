@@ -32,12 +32,10 @@ const KEYS = [
     'deleteconversation', 'conversationtoolarge', 'attaching', 'attached', 'documentupload', 'questionswriting',
     'questionsprogress', 'questionsdone', 'questionsstopped', 'questionscontinue', 'questionsstop', 'questionsundoall',
     'questionsremoved', 'questionsunreadable', 'retry', 'errortitle', 'questionselapsed', 'questionsremaining',
-    'timeseconds', 'timeminutes',
+    'timeseconds', 'timeminutes', 'questionswaiting',
 ];
-/** Batches written at the same time (helps if the AI server answers several requests in parallel). */
-const PARALLEL = 2;
-/** Quiz questions written per request. */
-const BATCH = 3;
+/** Seconds between two questions about the progress of a background job. */
+const POLL = 3000;
 const S = {};
 
 /**
@@ -370,6 +368,9 @@ export const init = async(config) => {
 
     const progressText = (entry) => {
         let text = fill(S.questionsprogress, {done: entry.done, total: entry.total});
+        if (entry.state === 'running' && entry.done === 0 && entry.waiting > 60) {
+            return text + ' · ' + S.questionswaiting;
+        }
         if (entry.state === 'running' && entry.started) {
             const elapsed = Date.now() - entry.started;
             if (entry.done > entry.donebefore) {
@@ -452,11 +453,9 @@ export const init = async(config) => {
             actions.appendChild(node);
         };
         if (entry.state === 'running') {
-            button(S.questionsstop, 'btn-outline-secondary', () => {
-                entry.stop = true;
-            });
+            button(S.questionsstop, 'btn-outline-secondary', (e) => stopQuestions(entry, e.currentTarget));
         } else if (entry.state === 'stopped' && entry.done < entry.total) {
-            button(S.questionscontinue, 'btn-primary', () => runQuestions(entry));
+            button(S.questionscontinue, 'btn-primary', () => startJob(entry));
         }
         if (entry.state !== 'running' && entry.state !== 'undone' && entry.logids.length) {
             button(S.questionsundoall, 'btn-link fka-undo', (e) => undoQuestions(entry, e.currentTarget));
@@ -466,7 +465,12 @@ export const init = async(config) => {
 
     const drawQuestions = (entry, live) => {
         if (!live && entry.state === 'running') {
-            entry.state = 'stopped';
+            if (entry.jobid) {
+                // The job keeps running on the server: show its progress again.
+                setTimeout(() => poll(entry), 0);
+            } else {
+                entry.state = 'stopped';
+            }
         }
         const card = el('div', 'fka-plan fka-progress-card');
         cards.set(entry, card);
@@ -474,88 +478,102 @@ export const init = async(config) => {
         return card;
     };
 
-    const writeBatch = async(entry, count, batch, batches) => {
-        const result = await call('local_fredkicommander_questions', {contextid: config.contextid, cmid: entry.cmid,
-            count, batch, batches, focus: entry.focus || '', document: doc ? doc.text : ''});
-        if (result.ok && result.added > 0) {
-            entry.done += result.added;
-            entry.logids.push(result.logid);
-            return true;
+    const polling = new WeakSet();
+
+    const applyStatus = (entry, status) => {
+        entry.done = (entry.base || 0) + status.done;
+        entry.logids = (entry.baselogids || []).concat(status.logids);
+        entry.waiting = status.waiting;
+        entry.error = status.error;
+        if (status.status === 'done') {
+            entry.state = 'done';
+            entry.error = '';
+        } else if (['stopped', 'failed'].includes(status.status)) {
+            entry.state = 'stopped';
+        } else {
+            entry.state = 'running';
         }
-        entry.error = result.error || S.questionsunreadable;
-        return false;
     };
 
-    const runQuestions = async(entry) => {
-        if (busy) {
-            return;
-        }
-        entry.state = 'running';
-        entry.error = '';
-        entry.stop = false;
-        setBusy(true);
-        renderQuestions(entry);
-        const batches = Math.ceil(entry.total / BATCH);
-        entry.started = Date.now();
-        entry.donebefore = entry.done;
-        const queue = [];
-        for (let rest = entry.total - entry.done; rest > 0; rest -= BATCH) {
-            queue.push(Math.min(BATCH, rest));
-        }
-        let failures = 0;
-        let parallel = entry.parallel || PARALLEL;
-        const worker = async(number) => {
-            while (queue.length && !entry.stop && failures < 3 && number < parallel) {
-                const count = queue.shift();
-                const batch = entry.batch++;
-                try {
-                    const ok = await writeBatch(entry, count, batch, batches);
-                    failures = ok ? 0 : failures + 1;
-                    if (!ok) {
-                        queue.push(count);
-                    }
-                } catch (error) {
-                    // Usually a timeout: try this batch again, from now on one batch at a time.
-                    entry.error = plainText(error && (error.message || error.error)) || S.agenttimeout;
-                    failures++;
-                    parallel = 1;
-                    entry.parallel = 1;
-                    // Smaller batches answer faster.
-                    queue.unshift(...(count > 1 ? [Math.ceil(count / 2), Math.floor(count / 2)] : [count]));
-                }
-                if (failures < 2 && entry.done > 0) {
-                    entry.error = '';
-                }
-                renderQuestions(entry);
-                scroll();
-                save();
-            }
-        };
-        const workers = [];
-        for (let i = 0; i < parallel; i++) {
-            workers.push(worker(i));
-        }
-        await Promise.all(workers);
-        entry.done = Math.min(entry.done, entry.total);
-        entry.state = entry.done >= entry.total ? 'done' : 'stopped';
-        if (entry.state === 'done') {
-            entry.error = '';
-        }
-        delete entry.stop;
+    const finish = (entry) => {
         delete entry.started;
         delete entry.donebefore;
         remember('assistant', fill(entry.state === 'done' ? S.questionsdone : S.questionsstopped,
             {done: entry.done, total: entry.total, quiz: entry.quiz}));
+    };
+
+    const poll = async(entry) => {
+        if (polling.has(entry)) {
+            return;
+        }
+        polling.add(entry);
+        let misses = 0;
+        while (entry.state === 'running' && entry.jobid && misses < 20) {
+            await new Promise((resolve) => setTimeout(resolve, POLL));
+            try {
+                const before = entry.done;
+                const status = await call('local_fredkicommander_questions', {action: 'status',
+                    contextid: config.contextid, jobid: entry.jobid});
+                misses = 0;
+                applyStatus(entry, status);
+                if (entry.done !== before || entry.state !== 'running') {
+                    save();
+                }
+            } catch (error) {
+                // A short network problem: try again.
+                misses++;
+            }
+            renderQuestions(entry);
+            scroll();
+        }
+        polling.delete(entry);
+        if (entry.state !== 'running') {
+            finish(entry);
+            save();
+        }
+    };
+
+    const startJob = async(entry) => {
+        entry.base = entry.done;
+        entry.baselogids = entry.logids.slice();
+        entry.state = 'running';
+        entry.error = '';
+        entry.started = Date.now();
+        entry.donebefore = entry.done;
+        renderQuestions(entry);
+        try {
+            const status = await call('local_fredkicommander_questions', {action: 'start', contextid: config.contextid,
+                cmid: entry.cmid, total: entry.total - entry.done, focus: entry.focus || '', document: doc ? doc.text : ''});
+            entry.jobid = status.jobid;
+            applyStatus(entry, status);
+            save();
+            poll(entry);
+        } catch (error) {
+            entry.state = 'stopped';
+            entry.error = plainText(error && (error.message || error.error)) || S.agenttimeout;
+            renderQuestions(entry);
+            save();
+        }
+    };
+
+    const stopQuestions = async(entry, node) => {
+        node.disabled = true;
+        try {
+            const status = await call('local_fredkicommander_questions', {action: 'stop', contextid: config.contextid,
+                jobid: entry.jobid});
+            applyStatus(entry, status);
+        } catch (error) {
+            node.disabled = false;
+            Notification.exception(error);
+        }
         renderQuestions(entry);
         save();
-        setBusy(false);
-        scroll();
     };
 
     const startQuestions = (result) => {
         const entry = add({t: 'questions', cmid: result.cmid, quiz: result.quiz || '', focus: result.focus || '',
-            total: result.generate, done: 0, batch: 0, logids: [], state: 'stopped', error: ''});
-        runQuestions(entry);
+            total: result.generate, done: 0, logids: [], state: 'running', error: '', jobid: 0});
+        startJob(entry);
     };
 
     const undoQuestions = async(entry, node) => {
@@ -565,8 +583,9 @@ export const init = async(config) => {
                 await call('local_fredkicommander_revert', {logid});
             }
             entry.logids = [];
+            entry.baselogids = [];
             entry.done = 0;
-            entry.batch = 0;
+            entry.base = 0;
             entry.state = 'undone';
             remember('assistant', S.questionsremoved);
         } catch (error) {

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.7.0 (2026-12-03)
+
+- Quiz questions from a document are written in the background (Moodle ad-hoc task) without the time limit of the
+  web server. The chat shows the progress, also after reloading the page, and can stop or continue the job.
+  Requires the Moodle cron.
+
 ## 1.6.4 (2026-12-03)
 
 - Quiz questions: the request uses the same answer format as all other instructions (plan step add_quiz_questions),

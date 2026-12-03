@@ -40,6 +40,18 @@ class agent {
     /** @var tool\base[] */
     protected array $tools;
 
+    /** @var int seconds to wait for the AI model, 0 = setting of the plugin */
+    protected $timeout = 0;
+
+    /**
+     * Waits longer for the AI model (e.g. in a background task without a web server time limit).
+     *
+     * @param int $seconds
+     */
+    public function set_timeout(int $seconds): void {
+        $this->timeout = $seconds;
+    }
+
     /**
      * Constructor.
      *
@@ -457,7 +469,7 @@ TXT;
         if ($endpoint === '') {
             throw new moodle_exception('notconfigured', 'local_fredkicommander');
         }
-        $timeout = max(10, (int)get_config('local_fredkicommander', 'timeout') ?: 180);
+        $timeout = $this->timeout ?: max(10, (int)get_config('local_fredkicommander', 'timeout') ?: 180);
         $curl = new \curl();
         $curl->setopt(['CURLOPT_TIMEOUT' => $timeout, 'CURLOPT_CONNECTTIMEOUT' => 15]);
         $headers = ['Content-Type: application/json', 'Accept: application/json'];
