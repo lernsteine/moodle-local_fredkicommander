@@ -1,5 +1,9 @@
 # Changes
 
+## 1.7.1 (2026-12-03)
+
+- The time left for quiz questions only counts the time the background task really works, not the wait for the cron.
+
 ## 1.7.0 (2026-12-03)
 
 - Quiz questions from a document are written in the background (Moodle ad-hoc task) without the time limit of the

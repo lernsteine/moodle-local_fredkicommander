@@ -371,13 +371,16 @@ export const init = async(config) => {
         if (entry.state === 'running' && entry.done === 0 && entry.waiting > 60) {
             return text + ' · ' + S.questionswaiting;
         }
-        if (entry.state === 'running' && entry.started) {
-            const elapsed = Date.now() - entry.started;
-            if (entry.done > entry.donebefore) {
-                const perquestion = elapsed / (entry.done - entry.donebefore);
-                text += ' · ' + S.questionsremaining.replace('{$a}', duration(perquestion * (entry.total - entry.done)));
+        // The estimate only counts the time the background task really works (not the wait for the cron).
+        const run = entry.runfrom;
+        if (entry.state === 'running' && run) {
+            const now = Date.now();
+            if (entry.lastdone && entry.lastdone.done > run.done) {
+                const perquestion = (entry.lastdone.t - run.t) / (entry.lastdone.done - run.done);
+                const left = Math.max(perquestion * (entry.total - entry.done) - (now - entry.lastdone.t), 5000);
+                text += ' · ' + S.questionsremaining.replace('{$a}', duration(left));
             } else {
-                text += ' · ' + S.questionselapsed.replace('{$a}', duration(elapsed));
+                text += ' · ' + S.questionselapsed.replace('{$a}', duration(now - run.t));
             }
         }
         return text;
@@ -485,6 +488,13 @@ export const init = async(config) => {
         entry.logids = (entry.baselogids || []).concat(status.logids);
         entry.waiting = status.waiting;
         entry.error = status.error;
+        if (status.status === 'running') {
+            if (!entry.runfrom) {
+                entry.runfrom = {t: Date.now(), done: entry.done};
+            } else if (!entry.lastdone || entry.done > entry.lastdone.done) {
+                entry.lastdone = {t: Date.now(), done: entry.done};
+            }
+        }
         if (status.status === 'done') {
             entry.state = 'done';
             entry.error = '';
@@ -496,8 +506,8 @@ export const init = async(config) => {
     };
 
     const finish = (entry) => {
-        delete entry.started;
-        delete entry.donebefore;
+        delete entry.runfrom;
+        delete entry.lastdone;
         remember('assistant', fill(entry.state === 'done' ? S.questionsdone : S.questionsstopped,
             {done: entry.done, total: entry.total, quiz: entry.quiz}));
     };
@@ -538,8 +548,8 @@ export const init = async(config) => {
         entry.baselogids = entry.logids.slice();
         entry.state = 'running';
         entry.error = '';
-        entry.started = Date.now();
-        entry.donebefore = entry.done;
+        delete entry.runfrom;
+        delete entry.lastdone;
         renderQuestions(entry);
         try {
             const status = await call('local_fredkicommander_questions', {action: 'start', contextid: config.contextid,
