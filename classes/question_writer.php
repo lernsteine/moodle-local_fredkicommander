@@ -77,7 +77,8 @@ TXT;
      * @return array|null
      */
     public static function parse(string $raw): ?array {
-        $raw = trim(preg_replace('~^```(?:json)?|```$~m', '', trim($raw)));
+        $fence = str_repeat(chr(96), 3);
+        $raw = trim(preg_replace('~^' . $fence . '(?:json)?|' . $fence . '$~m', '', trim($raw)));
         $raw = preg_replace('~<think>.*?</think>~s', '', $raw);
         $candidates = [$raw];
         $start = strpos($raw, '[');

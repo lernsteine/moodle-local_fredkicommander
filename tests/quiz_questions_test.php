@@ -127,7 +127,8 @@ final class quiz_questions_test extends \advanced_testcase {
     public function test_question_writer_parse(): void {
         $list = '[{"type":"truefalse","text":"A","correct":true}]';
         $this->assertCount(1, question_writer::parse($list));
-        $this->assertCount(1, question_writer::parse("Gern!\n```json\n" . $list . "\n```"));
+        $fence = str_repeat(chr(96), 3);
+        $this->assertCount(1, question_writer::parse("Gern!\n" . $fence . "json\n" . $list . "\n" . $fence));
         $this->assertCount(1, question_writer::parse('{"questions":' . $list . '}'));
         $this->assertNull(question_writer::parse('Keine Fragen.'));
 

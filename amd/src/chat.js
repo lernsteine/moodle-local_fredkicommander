@@ -462,7 +462,6 @@ export const init = async(config) => {
         while (entry.done < entry.total && !entry.stop && failures < 2) {
             try {
                 // One batch after the other: every request stays short.
-                // eslint-disable-next-line no-await-in-loop
                 const ok = await writeBatch(entry, batches);
                 failures = ok ? 0 : failures + 1;
             } catch (error) {
@@ -496,7 +495,6 @@ export const init = async(config) => {
         node.disabled = true;
         try {
             for (const logid of entry.logids.slice().reverse()) {
-                // eslint-disable-next-line no-await-in-loop
                 await call('local_fredkicommander_revert', {logid});
             }
             entry.logids = [];
