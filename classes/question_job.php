@@ -100,7 +100,7 @@ class question_job {
         if (PHPUNIT_TEST || $php === '' || !is_executable($php) || !function_exists('exec') || DIRECTORY_SEPARATOR !== '/') {
             return false;
         }
-        $script = $CFG->dirroot . '/' . $CFG->admin . '/cli/adhoc_task.php';
+        $script = $CFG->dirroot . '/admin/cli/adhoc_task.php';
         $command = escapeshellarg($php) . ' ' . escapeshellarg($script) . ' ' . escapeshellarg('--id=' . $taskid) .
             ' --force > /dev/null 2>&1 &';
         $output = [];
