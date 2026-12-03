@@ -129,6 +129,7 @@ class add_glossary_entries extends content_tool {
         $ids = [];
         foreach ($items as $item) {
             $entry = (object)[
+                'id' => 0,
                 'concept' => $item['concept'],
                 'definition_editor' => ['text' => self::html($item['definition']), 'format' => FORMAT_HTML,
                     'itemid' => file_get_unused_draft_itemid()],
