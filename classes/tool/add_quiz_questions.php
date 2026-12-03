@@ -88,70 +88,203 @@ class add_quiz_questions extends base {
     }
 
     /**
-     * Checks and cleans the questions.
+     * Checks and cleans the questions. AI models write them in many slightly different formats; all common ones are
+     * understood. Questions that are still unusable are left out; an error only follows if none is usable.
      *
      * @param array $questions
      * @return array
      */
     public static function normalise(array $questions): array {
-        if (isset($questions['text']) || isset($questions['type'])) {
+        if (self::first($questions, ['text', 'question', 'frage', 'type']) !== null) {
             $questions = [$questions]; // A single question instead of a list.
+        } else if (is_array(self::first($questions, ['questions', 'fragen', 'quiz', 'items']))) {
+            $questions = self::first($questions, ['questions', 'fragen', 'quiz', 'items']);
         }
         $clean = [];
-        foreach (array_slice(array_values($questions), 0, self::MAXQUESTIONS) as $i => $q) {
-            $number = $i + 1;
-            if (!is_array($q)) {
-                throw new moodle_exception('invalidquestion', 'local_fredkicommander', '', $number);
+        foreach (array_values($questions) as $q) {
+            $item = is_array($q) ? self::question($q) : null;
+            if ($item) {
+                $clean[] = $item;
             }
-            $text = trim(clean_param((string)($q['text'] ?? $q['question'] ?? ''), PARAM_TEXT));
-            $type = strtolower(trim((string)($q['type'] ?? 'multichoice')));
-            $type = ['truefalse' => 'truefalse', 'true_false' => 'truefalse', 'boolean' => 'truefalse',
-                'shortanswer' => 'shortanswer', 'short_answer' => 'shortanswer', 'short' => 'shortanswer'][$type]
-                ?? 'multichoice';
-            $item = ['type' => $type, 'text' => $text, 'feedback' => trim(clean_param(
-                (string)($q['feedback'] ?? ''),
-                PARAM_TEXT
-            )), 'name' => trim(clean_param((string)($q['name'] ?? ''), PARAM_TEXT))];
-            if ($text === '') {
-                throw new moodle_exception('invalidquestion', 'local_fredkicommander', '', $number);
+            if (count($clean) >= self::MAXQUESTIONS) {
+                break;
             }
-            if ($type === 'truefalse') {
-                $correct = $q['correct'] ?? $q['answer'] ?? true;
-                $item['correct'] = is_bool($correct) ? $correct
-                    : in_array(\core_text::strtolower(trim((string)$correct)), ['1', 'true', 'wahr', 'richtig', 'yes', 'ja'], true);
-            } else {
-                $answers = [];
-                foreach ((array)($q['answers'] ?? $q['options'] ?? []) as $answer) {
-                    if (!is_array($answer)) {
-                        $answer = ['text' => (string)$answer, 'correct' => $type === 'shortanswer'];
-                    }
-                    $answertext = trim(clean_param((string)($answer['text'] ?? ''), PARAM_TEXT));
-                    if ($answertext === '') {
-                        continue;
-                    }
-                    $correct = $answer['correct'] ?? false;
-                    $answers[] = ['text' => $answertext, 'correct' => $correct === true || in_array(
-                        strtolower((string)$correct),
-                        ['1', 'true', 'yes'],
-                        true
-                    ), 'feedback' => trim(clean_param(
-                        (string)($answer['feedback'] ?? ''),
-                        PARAM_TEXT
-                    ))];
-                }
-                $answers = array_slice($answers, 0, 10);
-                $numcorrect = count(array_filter($answers, fn($a) => $a['correct']));
-                if (($type === 'multichoice' && (count($answers) < 2 || $numcorrect < 1)) || !$answers) {
-                    throw new moodle_exception('invalidquestion', 'local_fredkicommander', '', $number);
-                }
-                $item['answers'] = $answers;
-            }
-            $clean[] = $item;
         }
         if (!$clean) {
             throw new moodle_exception('invalidquestion', 'local_fredkicommander', '', 1);
         }
         return $clean;
+    }
+
+    /**
+     * One question in the internal format, or null if it is unusable.
+     *
+     * @param array $q
+     * @return array|null
+     */
+    protected static function question(array $q): ?array {
+        $text = self::text(self::first($q, ['text', 'question', 'frage', 'questiontext', 'prompt', 'stem', 'title']));
+        if ($text === '') {
+            return null;
+        }
+        $type = preg_replace('~[^a-z]~', '', strtolower((string)(self::first($q, ['type', 'qtype', 'typ']) ?? '')));
+        $type = ['truefalse' => 'truefalse', 'boolean' => 'truefalse', 'wahrfalsch' => 'truefalse', 'tf' => 'truefalse',
+            'shortanswer' => 'shortanswer', 'short' => 'shortanswer', 'kurzantwort' => 'shortanswer'][$type] ?? 'multichoice';
+        $raw = self::first($q, ['answers', 'options', 'choices', 'antworten', 'answeroptions', 'answer_options', 'alternatives']);
+        $key = self::first($q, ['correct', 'correct_answer', 'correctanswer', 'correctAnswer', 'answer', 'solution',
+            'richtig', 'richtige_antwort', 'loesung', 'lösung', 'correct_option', 'correctOption', 'correct_index']);
+        if (!is_array($raw) && $type === 'multichoice' && $key !== null && !is_array($key) && self::bool($key) !== null) {
+            $type = 'truefalse'; // A statement that is true or false.
+        }
+        $item = ['type' => $type, 'text' => $text, 'name' => self::text(self::first($q, ['name'])),
+            'feedback' => self::text(self::first($q, ['feedback', 'explanation', 'erklaerung', 'erklärung', 'begruendung',
+                'rationale', 'generalfeedback']))];
+        if ($type === 'truefalse') {
+            $item['correct'] = self::bool($key) ?? true;
+            return $item;
+        }
+        if (!is_array($raw)) {
+            return null;
+        }
+        // Answers as a list or as {"A": "...", "B": "..."}.
+        $answers = [];
+        $labels = [];
+        foreach ($raw as $label => $answer) {
+            $correct = null;
+            $feedback = '';
+            if (is_array($answer)) {
+                $correct = self::bool(self::first($answer, ['correct', 'is_correct', 'isCorrect', 'iscorrect', 'right',
+                    'richtig', 'true']));
+                $feedback = self::text(self::first($answer, ['feedback', 'explanation', 'erklaerung', 'erklärung']));
+                $answer = self::first($answer, ['text', 'answer', 'option', 'label', 'value', 'antwort', 'content']);
+            }
+            $answertext = self::text(is_scalar($answer) ? (string)$answer : '');
+            // Remove "A) " or "1. " in front of an answer.
+            $answertext = preg_replace('~^\(?[A-Ha-h1-8][\).:]\s+~u', '', $answertext);
+            if ($answertext === '') {
+                continue;
+            }
+            $answers[] = ['text' => $answertext, 'correct' => $correct ?? ($type === 'shortanswer'), 'feedback' => $feedback];
+            $labels[] = is_string($label) ? strtolower(trim($label)) : null;
+        }
+        $answers = array_slice($answers, 0, 10);
+        if (!$answers) {
+            return null;
+        }
+        // The correct answer given beside the list: as text, letter, number or list of those.
+        if ($key !== null && !array_filter($answers, fn($a) => $a['correct'])) {
+            foreach ((array)$key as $one) {
+                $index = self::answer_index($answers, $labels, $one);
+                if ($index !== null) {
+                    $answers[$index]['correct'] = true;
+                }
+            }
+        }
+        $numcorrect = count(array_filter($answers, fn($a) => $a['correct']));
+        if ($type === 'multichoice' && (count($answers) < 2 || $numcorrect < 1)) {
+            return null;
+        }
+        if ($type === 'shortanswer') {
+            foreach ($answers as $i => $answer) {
+                $answers[$i]['correct'] = true;
+            }
+        }
+        $item['answers'] = $answers;
+        return $item;
+    }
+
+    /**
+     * Which answer a correct-answer value means: its text, its letter (A, B, ...) or its number (from 0 or 1).
+     *
+     * @param array $answers
+     * @param array $labels keys of the answers, if they were given as {"A": "..."}
+     * @param mixed $value
+     * @return int|null
+     */
+    protected static function answer_index(array $answers, array $labels, $value): ?int {
+        if (!is_scalar($value)) {
+            return null;
+        }
+        $value = trim((string)$value);
+        $lower = \core_text::strtolower($value);
+        foreach ($answers as $i => $answer) {
+            if (\core_text::strtolower($answer['text']) === $lower) {
+                return $i;
+            }
+        }
+        $short = strtolower(rtrim($value, ').:'));
+        $label = array_search($short, $labels, true);
+        if ($label !== false) {
+            return (int)$label;
+        }
+        if (preg_match('~^[a-h]$~', $short)) {
+            $index = ord($short) - ord('a');
+            return $index < count($answers) ? $index : null;
+        }
+        if (preg_match('~^\d+$~', $short)) {
+            $number = (int)$short;
+            if ($number >= 1 && $number <= count($answers)) {
+                return $number - 1;
+            }
+            return $number === 0 ? 0 : null;
+        }
+        foreach ($answers as $i => $answer) {
+            if ($lower !== '' && strpos(\core_text::strtolower($answer['text']), $lower) === 0) {
+                return $i;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * First of several keys that exists (case-insensitive).
+     *
+     * @param array $data
+     * @param string[] $keys
+     * @return mixed
+     */
+    protected static function first(array $data, array $keys) {
+        $lower = array_change_key_case($data, CASE_LOWER);
+        foreach ($keys as $key) {
+            $key = strtolower($key);
+            if (array_key_exists($key, $lower) && $lower[$key] !== null && $lower[$key] !== '') {
+                return $lower[$key];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Plain text of a value.
+     *
+     * @param mixed $value
+     * @return string
+     */
+    protected static function text($value): string {
+        return is_scalar($value) ? trim(clean_param(strip_tags((string)$value), PARAM_TEXT)) : '';
+    }
+
+    /**
+     * Yes/no value, or null if the value is no such thing.
+     *
+     * @param mixed $value
+     * @return bool|null
+     */
+    protected static function bool($value): ?bool {
+        if (is_bool($value)) {
+            return $value;
+        }
+        if (!is_scalar($value)) {
+            return null;
+        }
+        $value = \core_text::strtolower(trim((string)$value));
+        if (in_array($value, ['1', 'true', 'wahr', 'richtig', 'yes', 'ja', 'korrekt', 'correct', 'stimmt'], true)) {
+            return true;
+        }
+        if (in_array($value, ['0', 'false', 'falsch', 'no', 'nein', 'wrong', 'incorrect', 'stimmt nicht'], true)) {
+            return false;
+        }
+        return null;
     }
 
     /**

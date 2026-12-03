@@ -132,6 +132,21 @@ final class quiz_questions_test extends \advanced_testcase {
         $this->assertCount(1, question_writer::parse('{"questions":' . $list . '}'));
         $this->assertNull(question_writer::parse('Keine Fragen.'));
 
+        // Different formats of AI models are understood; unusable questions are left out.
+        $formats = \local_fredkicommander\tool\add_quiz_questions::normalise([
+            ['question' => 'Was?', 'options' => ['A) Eins', 'B) Zwei', 'C) Drei'], 'correct_answer' => 'B'],
+            ['frage' => 'Was?', 'antworten' => ['A' => 'Eins', 'B' => 'Zwei'], 'richtige_antwort' => 'A'],
+            ['text' => 'Was?', 'answers' => ['Eins', 'Zwei'], 'correct' => 2],
+            ['text' => 'Stimmt das?', 'correct' => false],
+            ['text' => 'Ohne Antworten'],
+        ]);
+        $this->assertCount(4, $formats);
+        $this->assertTrue($formats[0]['answers'][1]['correct']);
+        $this->assertEquals('Zwei', $formats[0]['answers'][1]['text']);
+        $this->assertTrue($formats[1]['answers'][0]['correct']);
+        $this->assertTrue($formats[2]['answers'][1]['correct']);
+        $this->assertEquals('truefalse', $formats[3]['type']);
+
         // Every batch works on a different part of the document.
         $text = '';
         for ($i = 1; $i <= 40; $i++) {

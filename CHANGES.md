@@ -1,5 +1,11 @@
 # Changes
 
+## 1.6.2 (2026-12-03)
+
+- Quiz questions in many more formats are understood (other key names, correct answer as text, letter or number,
+  answers as list or object). Unusable questions are left out instead of stopping the whole batch.
+- Administrators see the beginning of an unusable answer of the model in the error.
+
 ## 1.6.1 (2026-12-03)
 
 - Faster: new setting "Faster answers without thinking" (on by default) adds "/no_think" for models like Qwen 3.

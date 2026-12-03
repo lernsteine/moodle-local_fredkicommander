@@ -105,25 +105,31 @@ class questions extends external_api {
 
         $result = ['added' => 0, 'ok' => false, 'summary' => '', 'error' => '', 'logid' => 0];
         $agent = new agent($chat);
+        $raw = '';
         try {
-            $questions = question_writer::parse($agent->complete($prompt));
+            $raw = $agent->complete($prompt);
+            $questions = question_writer::parse($raw);
             if ($questions === null) {
                 $again = $prompt . "\n\nAnswer with the JSON list only, starting with [ and ending with ].";
-                $questions = question_writer::parse($agent->complete($again));
+                $raw = $agent->complete($again);
+                $questions = question_writer::parse($raw);
             }
         } catch (\moodle_exception $e) {
             $result['error'] = $e->getMessage();
             return $result;
         }
+        // Administrators see the beginning of an unusable answer, to find the cause.
+        $hint = has_capability('local/fredkicommander:viewlog', \context_system::instance())
+            ? ' – ' . shorten_text(trim(strip_tags($raw)), 300) : '';
         if (!$questions) {
-            $result['error'] = get_string('questionsunreadable', 'local_fredkicommander');
+            $result['error'] = get_string('questionsunreadable', 'local_fredkicommander') . $hint;
             return $result;
         }
         $args = ['cmid' => $cm->id, 'questions' => array_slice($questions, 0, $count)];
         $steps = plan::execute($chat, [['tool' => 'add_quiz_questions', 'args' => $args]]);
         $step = reset($steps);
         $result['ok'] = (bool)$step['ok'];
-        $result['error'] = (string)$step['error'];
+        $result['error'] = $step['ok'] ? '' : (string)$step['error'] . $hint;
         $result['summary'] = (string)$step['summary'];
         $result['logid'] = (int)$step['logid'];
         if ($step['ok']) {
