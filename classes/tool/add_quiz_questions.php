@@ -330,7 +330,8 @@ class add_quiz_questions extends base {
             // The questions are written afterwards, a few at a time (see external\questions).
             $count = self::count($args);
             return [
-                'result' => ['cmid' => (int)$cm->id, 'generate' => $count, 'focus' => (string)($args['focus'] ?? ''),
+                'result' => ['cmid' => (int)$cm->id, 'generate' => $count, 'kind' => 'questions',
+                    'focus' => (string)($args['focus'] ?? ''),
                     'quiz' => format_string($cm->name)],
                 'summary' => get_string('done_generate_quiz_questions', 'local_fredkicommander', (object)[
                     'count' => $count, 'quiz' => format_string($cm->name)]),

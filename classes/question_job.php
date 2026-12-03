@@ -40,12 +40,21 @@ class question_job {
      * @param int $total questions to write
      * @param string $focus topic
      * @param string $document text of the document
+     * @param string $kind questions, glossary or book
      * @return \stdClass job record
      */
-    public static function start(\context $chat, int $cmid, int $total, string $focus, string $document): \stdClass {
+    public static function start(
+        \context $chat,
+        int $cmid,
+        int $total,
+        string $focus,
+        string $document,
+        string $kind = 'questions'
+    ): \stdClass {
         global $DB, $USER;
-        registry::get($chat, 'add_quiz_questions'); // Checks that the user may add questions here.
-        $cm = get_coursemodule_from_id('quiz', $cmid, 0, false, MUST_EXIST);
+        $settings = content_writer::kind($kind);
+        registry::get($chat, $settings['tool']); // Checks that the user may add such contents here.
+        $cm = get_coursemodule_from_id($settings['modname'], $cmid, 0, false, MUST_EXIST);
         if ($chat->contextlevel == CONTEXT_COURSE && (int)$cm->course !== (int)$chat->instanceid) {
             throw new \moodle_exception('invalidarg', 'local_fredkicommander', '', 'cmid');
         }
@@ -55,6 +64,7 @@ class question_job {
             'userid' => $USER->id,
             'contextid' => $chat->id,
             'cmid' => $cm->id,
+            'kind' => $kind,
             'total' => max(1, min(tool\add_quiz_questions::MAXQUESTIONS, $total)),
             'done' => 0,
             'status' => 'queued',
@@ -122,10 +132,11 @@ class question_job {
         self::update($job, ['status' => 'running', 'error' => '']);
         $agent = new agent($chat);
         $agent->set_timeout(self::TIMEOUT);
-        $batches = (int)ceil($job->total / question_writer::BATCH);
+        $settings = content_writer::kind((string)($job->kind ?: 'questions'));
+        $batches = (int)ceil($job->total / $settings['batch']);
         $batch = 0;
         $failures = 0;
-        $size = question_writer::BATCH;
+        $size = $settings['batch'];
         while ($job->done < $job->total) {
             $status = $DB->get_field('local_fredkicommander_job', 'status', ['id' => $job->id]);
             if ($status === 'stopping' || $status === 'stopped') {
@@ -176,36 +187,39 @@ class question_job {
         int $batches
     ): array {
         global $DB;
-        $cm = get_coursemodule_from_id('quiz', $job->cmid, 0, false, MUST_EXIST);
+        $kind = (string)($job->kind ?: 'questions');
+        $settings = content_writer::kind($kind);
+        $cm = get_coursemodule_from_id($settings['modname'], $job->cmid, 0, false, MUST_EXIST);
         $focus = trim((string)$job->focus);
         $excerpt = '';
         if (trim((string)$job->document) !== '') {
             $words = preg_split('/[^\p{L}\p{N}_]+/u', \core_text::strtolower($focus), -1, PREG_SPLIT_NO_EMPTY);
             $words = array_values(array_filter($words, fn($w) => \core_text::strlen($w) >= 4));
-            $excerpt = document::slice((string)$job->document, $words, question_writer::BUDGET, $batch, $batches);
+            $excerpt = document::slice((string)$job->document, $words, $settings['budget'], $batch, $batches);
         }
-        $existing = question_writer::existing((int)$cm->instance);
-        $prompt = question_writer::prompt($excerpt, $focus, format_string($cm->name), $count, $existing, (int)$cm->id);
+        $existing = content_writer::existing($kind, (int)$cm->instance);
+        $prompt = content_writer::prompt($kind, $excerpt, $focus, format_string($cm->name), $count, $existing, (int)$cm->id);
         $raw = $agent->complete($prompt);
-        $questions = question_writer::parse($raw);
-        if ($questions === null) {
-            $again = $prompt . "\n\nYour last answer contained no questions. Write the {$count} questions now, " .
-                'in "plan" as shown. Do not ask the user.';
+        $items = content_writer::parse($kind, $raw);
+        if ($items === null) {
+            $again = $prompt . "\n\nYour last answer contained nothing usable. Write it now, in \"plan\" as shown. " .
+                'Do not ask the user.';
             $raw = $agent->complete($again);
-            $questions = question_writer::parse($raw);
+            $items = content_writer::parse($kind, $raw);
         }
         $hint = ' – ' . shorten_text(trim(strip_tags($raw)), 300);
-        if (!$questions) {
+        if (!$items) {
             return ['added' => 0, 'logid' => 0, 'error' => get_string('questionsunreadable', 'local_fredkicommander') . $hint];
         }
-        $args = ['cmid' => $cm->id, 'questions' => array_slice($questions, 0, $count)];
-        $steps = plan::execute($chat, [['tool' => 'add_quiz_questions', 'args' => $args]]);
+        $args = ['cmid' => $cm->id, $settings['key'] => array_slice($items, 0, $count)];
+        $steps = plan::execute($chat, [['tool' => $settings['tool'], 'args' => $args]]);
         $step = reset($steps);
         if (!$step['ok']) {
             return ['added' => 0, 'logid' => 0, 'error' => $step['error'] . $hint];
         }
         $undo = json_decode((string)$DB->get_field('local_fredkicommander_log', 'undodata', ['id' => $step['logid']]), true);
-        return ['added' => count($undo['questionids'] ?? []), 'logid' => (int)$step['logid'], 'error' => ''];
+        $added = count($undo['questionids'] ?? $undo['ids'] ?? []);
+        return ['added' => $added, 'logid' => (int)$step['logid'], 'error' => ''];
     }
 
     /**
@@ -228,6 +242,7 @@ class question_job {
             'error' => $error,
             'logids' => array_map('intval', json_decode((string)$job->logids, true) ?: []),
             'waiting' => $job->status === 'queued' ? time() - (int)$job->timecreated : 0,
+            'kind' => (string)($job->kind ?: 'questions'),
         ];
     }
 

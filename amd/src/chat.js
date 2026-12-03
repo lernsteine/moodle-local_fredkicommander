@@ -32,7 +32,8 @@ const KEYS = [
     'deleteconversation', 'conversationtoolarge', 'attaching', 'attached', 'documentupload', 'questionswriting',
     'questionsprogress', 'questionsdone', 'questionsstopped', 'questionscontinue', 'questionsstop', 'questionsundoall',
     'questionsremoved', 'questionsunreadable', 'retry', 'errortitle', 'questionselapsed', 'questionsremaining',
-    'timeseconds', 'timeminutes', 'questionswaiting',
+    'timeseconds', 'timeminutes', 'questionswaiting', 'kindquestions', 'kindglossary', 'kindbook', 'contentwriting',
+    'contentdone', 'contentstopped', 'contentremoved',
 ];
 /** Seconds between two questions about the progress of a background job. */
 const POLL = 3000;
@@ -433,17 +434,21 @@ export const init = async(config) => {
         }
     };
 
+    const kindLabel = (entry) => S['kind' + (entry.kind || 'questions')] || S.kindquestions;
+
     const progressTitle = (entry) => {
-        const values = {done: entry.done, total: entry.total, quiz: entry.quiz};
+        const values = {done: entry.done, total: entry.total, quiz: entry.quiz, kind: kindLabel(entry)};
         switch (entry.state) {
             case 'done':
-                return fill(S.questionsdone, values);
+                return fill(S.contentdone, values);
             case 'stopped':
-                return fill(S.questionsstopped, values);
+                return fill(S.contentstopped, values);
             case 'undone':
-                return S.questionsremoved;
-            default:
-                return S.questionswriting;
+                return S.contentremoved.replace('{$a}', kindLabel(entry));
+            default: {
+                const label = kindLabel(entry);
+                return S.contentwriting.replace('{$a}', label.charAt(0).toUpperCase() + label.slice(1));
+            }
         }
     };
 
@@ -508,8 +513,7 @@ export const init = async(config) => {
     const finish = (entry) => {
         delete entry.runfrom;
         delete entry.lastdone;
-        remember('assistant', fill(entry.state === 'done' ? S.questionsdone : S.questionsstopped,
-            {done: entry.done, total: entry.total, quiz: entry.quiz}));
+        remember('assistant', progressTitle(entry));
     };
 
     const poll = async(entry) => {
@@ -553,7 +557,8 @@ export const init = async(config) => {
         renderQuestions(entry);
         try {
             const status = await call('local_fredkicommander_questions', {action: 'start', contextid: config.contextid,
-                cmid: entry.cmid, total: entry.total - entry.done, focus: entry.focus || '', document: doc ? doc.text : ''});
+                cmid: entry.cmid, total: entry.total - entry.done, focus: entry.focus || '', document: doc ? doc.text : '',
+                kind: entry.kind || 'questions'});
             entry.jobid = status.jobid;
             applyStatus(entry, status);
             save();
@@ -581,7 +586,8 @@ export const init = async(config) => {
     };
 
     const startQuestions = (result) => {
-        const entry = add({t: 'questions', cmid: result.cmid, quiz: result.quiz || '', focus: result.focus || '',
+        const entry = add({t: 'questions', kind: result.kind || 'questions', cmid: result.cmid, quiz: result.quiz || '',
+            focus: result.focus || '',
             total: result.generate, done: 0, logids: [], state: 'running', error: '', jobid: 0});
         startJob(entry);
     };
@@ -597,7 +603,7 @@ export const init = async(config) => {
             entry.done = 0;
             entry.base = 0;
             entry.state = 'undone';
-            remember('assistant', S.questionsremoved);
+            remember('assistant', S.contentremoved.replace('{$a}', kindLabel(entry)));
         } catch (error) {
             node.disabled = false;
             Notification.exception(error);

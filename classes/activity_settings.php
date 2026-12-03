@@ -30,7 +30,7 @@ use moodle_exception;
  */
 class activity_settings {
     /** Columns that are never offered or changed. */
-    const EXCLUDED = ['id', 'course', 'name', 'timecreated', 'timemodified', 'introformat', 'revision',
+    const EXCLUDED = ['id', 'course', 'timecreated', 'timemodified', 'introformat', 'revision',
         'password', 'secret', 'token', 'apikey', 'cmid', 'coursemodule'];
 
     /** Settings of the course module itself. */

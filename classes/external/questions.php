@@ -46,6 +46,7 @@ class questions extends external_api {
             'total' => new external_value(PARAM_INT, 'questions to write (start)', VALUE_DEFAULT, 0),
             'focus' => new external_value(PARAM_TEXT, 'topic (start)', VALUE_DEFAULT, ''),
             'document' => new external_value(PARAM_RAW, 'text of the attached document (start)', VALUE_DEFAULT, ''),
+            'kind' => new external_value(PARAM_ALPHA, 'questions, glossary or book (start)', VALUE_DEFAULT, 'questions'),
         ]);
     }
 
@@ -59,6 +60,7 @@ class questions extends external_api {
      * @param int $total
      * @param string $focus
      * @param string $document
+     * @param string $kind
      * @return array
      */
     public static function execute(
@@ -68,7 +70,8 @@ class questions extends external_api {
         int $cmid = 0,
         int $total = 0,
         string $focus = '',
-        string $document = ''
+        string $document = '',
+        string $kind = 'questions'
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'action' => $action,
@@ -78,13 +81,15 @@ class questions extends external_api {
             'total' => $total,
             'focus' => $focus,
             'document' => $document,
+            'kind' => $kind,
         ]);
         $context = \context::instance_by_id($params['contextid']);
         self::validate_context($context);
         $chat = chat_context::get($params['contextid']);
         switch ($params['action']) {
             case 'start':
-                $job = question_job::start($chat, $params['cmid'], $params['total'], $params['focus'], $params['document']);
+                $job = question_job::start($chat, $params['cmid'], $params['total'], $params['focus'], $params['document'],
+                    $params['kind']);
                 break;
             case 'stop':
                 question_job::stop($params['jobid']);
@@ -113,6 +118,7 @@ class questions extends external_api {
             'error' => new external_value(PARAM_TEXT, 'last error'),
             'logids' => new external_multiple_structure(new external_value(PARAM_INT, 'log entry, for undo')),
             'waiting' => new external_value(PARAM_INT, 'seconds the job has been waiting for the background task'),
+            'kind' => new external_value(PARAM_ALPHA, 'questions, glossary or book'),
         ]);
     }
 }

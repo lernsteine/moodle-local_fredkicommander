@@ -63,6 +63,9 @@ class registry {
         tool\get_activity_settings::class,
         tool\update_activity_setting::class,
         tool\add_quiz_questions::class,
+        tool\add_glossary_entries::class,
+        tool\add_book_chapters::class,
+        tool\add_forum_discussion::class,
         tool\create_event::class,
     ];
 

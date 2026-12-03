@@ -90,7 +90,7 @@ class plan {
             $name = (string)($step['tool'] ?? '');
             $args = is_array($step['args'] ?? null) ? $step['args'] : [];
             $item = ['index' => $index, 'tool' => $name, 'ok' => false, 'summary' => '', 'error' => '', 'logid' => 0,
-                'revertible' => false, 'generate' => 0, 'cmid' => 0, 'focus' => '', 'quiz' => ''];
+                'revertible' => false, 'generate' => 0, 'cmid' => 0, 'focus' => '', 'quiz' => '', 'kind' => ''];
             $transaction = null;
             try {
                 $args = self::resolve($args, $done);
@@ -113,6 +113,7 @@ class plan {
                     $item['cmid'] = (int)$out['result']['cmid'];
                     $item['focus'] = (string)($out['result']['focus'] ?? '');
                     $item['quiz'] = (string)($out['result']['quiz'] ?? '');
+                    $item['kind'] = (string)($out['result']['kind'] ?? 'questions');
                 }
             } catch (\Throwable $e) {
                 if ($transaction) {

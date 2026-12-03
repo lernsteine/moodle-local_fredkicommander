@@ -91,5 +91,15 @@ function xmldb_local_fredkicommander_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120900, 'local', 'fredkicommander');
     }
 
+    if ($oldversion < 2026121000) {
+        // Background jobs also write glossary entries and book chapters.
+        $table = new xmldb_table('local_fredkicommander_job');
+        $field = new xmldb_field('kind', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'questions', 'cmid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026121000, 'local', 'fredkicommander');
+    }
+
     return true;
 }

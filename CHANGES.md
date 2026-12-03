@@ -1,5 +1,13 @@
 # Changes
 
+## 1.8.0 (2026-12-03)
+
+- New content tools: add_glossary_entries, add_book_chapters and add_forum_discussion. Glossary entries and book
+  chapters can also be written from an attached document in the background, like quiz questions.
+- Activities can be renamed through update_activity_setting ("name"); page text ("content") and descriptions
+  ("intro") are set the same way.
+- A new quiz, glossary or book without the contents the user asked for is sent back to FredKI® at once.
+
 ## 1.7.2 (2026-12-03)
 
 - Optional agent for contents: quiz questions can be written by a separate FredKI® agent (own endpoint and API key)

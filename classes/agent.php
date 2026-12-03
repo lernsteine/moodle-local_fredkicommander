@@ -122,13 +122,14 @@ class agent {
                 continue;
             }
             // A new quiz without questions although questions were asked for: let FredKI complete the plan at once.
-            $incomplete = empty($answer['read']) && $round < $maxrounds && !$quizretried
-                && $this->quiz_without_questions($answer['plan'] ?? [], $message, $attached !== '');
-            if ($incomplete) {
+            $missing = empty($answer['read']) && $round < $maxrounds && !$quizretried
+                ? $this->empty_activity($answer['plan'] ?? [], $message, $attached !== '') : null;
+            if ($missing) {
                 $quizretried = true;
-                $prompt .= "\n\n### Your previous answer\n" . $raw . "\n\nYour plan creates a quiz but adds no questions. " .
-                    'Answer again with the complete plan: the same steps plus add_quiz_questions with "cmid": "$N.cmid" ' .
-                    '(N = number of the add_activity step) and the questions themselves in "questions". Do not ask the user.';
+                $prompt .= "\n\n### Your previous answer\n" . $raw . "\n\nYour plan creates a {$missing[0]} but adds no " .
+                    "contents. Answer again with the complete plan: the same steps plus {$missing[1]} with \"cmid\": " .
+                    '"$N.cmid" (N = number of the add_activity step) and the contents (or "count" with an attached ' .
+                    'document). Do not ask the user.';
                 continue;
             }
             if (empty($answer['read']) || $round == $maxrounds) {
@@ -215,21 +216,43 @@ class agent {
      * @return bool
      */
     protected function quiz_without_questions($plan, string $message, bool $hasdocument): bool {
-        if (!is_array($plan) || !isset($this->tools['add_quiz_questions'])) {
-            return false;
+        return $this->empty_activity($plan, $message, $hasdocument) !== null;
+    }
+
+    /**
+     * A new quiz, glossary or book in the plan without contents, although contents were asked for.
+     *
+     * @param mixed $plan raw plan of FredKI
+     * @param string $message instruction of the user
+     * @param bool $hasdocument whether a document is attached
+     * @return array|null [type, content tool] or null
+     */
+    protected function empty_activity($plan, string $message, bool $hasdocument): ?array {
+        if (!is_array($plan)) {
+            return null;
         }
-        $newquiz = false;
+        $contents = [
+            'quiz' => ['add_quiz_questions', '~frage|question|quiz|test~iu'],
+            'glossary' => ['add_glossary_entries', '~eintr|entr|begriff|term|glossar~iu'],
+            'book' => ['add_book_chapters', '~kapitel|chapter|inhalt|content|buch|book~iu'],
+        ];
+        $tools = [];
+        $new = [];
         foreach ($plan as $step) {
             $tool = is_array($step) ? (string)($step['tool'] ?? '') : '';
-            if ($tool === 'add_quiz_questions') {
-                return false;
-            }
-            if ($tool === 'add_activity' && strtolower((string)($step['args']['type'] ?? '')) === 'quiz') {
-                $newquiz = true;
+            $tools[] = $tool;
+            $type = strtolower((string)($step['args']['type'] ?? ''));
+            if ($tool === 'add_activity' && isset($contents[$type])) {
+                $new[] = $type;
             }
         }
-        $askedforquestions = preg_match('~frage|question|quiz|test~iu', $message);
-        return $newquiz && ($hasdocument || $askedforquestions);
+        foreach ($new as $type) {
+            [$tool, $words] = $contents[$type];
+            if (isset($this->tools[$tool]) && !in_array($tool, $tools, true) && ($hasdocument || preg_match($words, $message))) {
+                return [$type, $tool];
+            }
+        }
+        return null;
     }
 
     /**
@@ -294,6 +317,12 @@ Always answer with exactly one JSON object and nothing else:
   and, if the user names a topic or chapter, "focus" (e.g. "Methodik"). Moodle then writes the questions from the
   document step by step. Without a document write the questions yourself in "questions": default 10, mostly multiple
   choice with 4 answers and exactly one correct answer, a few true/false, each with a short explanation in "feedback".
+- Contents of activities: glossary entries with add_glossary_entries, book chapters with add_book_chapters, a forum
+  discussion or announcement with add_forum_discussion, the text of a page with update_activity_setting field
+  "content", the text of a label or the description of any activity with update_activity_setting field "intro".
+  A new glossary or book with contents: add_activity first, then the content tool with "cmid": "\$1.cmid", in the
+  same plan. With an attached document use "count" (and "focus") instead of writing glossary entries or book chapters
+  yourself; Moodle writes them from the document step by step. Never tell the user to do this manually.
 - If a search result has "exact": true, the user named that setting; use it and ignore the other hits.
 - Read instructions the way a person means them: "set the site to forcelogin", "turn on X" or "activate X" for an
   on/off setting means value 1; "turn off", "disable" means 0. If you guessed, say so in one short sentence in "reply"
