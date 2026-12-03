@@ -1,5 +1,9 @@
 # Changes
 
+## 1.5.3 (2026-12-03)
+
+- The note about a long document is shown completely below the file name.
+
 ## 1.5.2 (2026-12-03)
 
 - A plan that creates a quiz without questions is sent back to FredKI® at once, so the questions are created in the

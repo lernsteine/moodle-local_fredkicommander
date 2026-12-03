@@ -854,8 +854,18 @@
 }
 
 .local-fredkicommander .fka-attachment-icon {
+    align-self: flex-start;
+    margin-top: 0.1rem;
     color: var(--fka-primary);
     display: inline-flex;
+}
+
+.local-fredkicommander .fka-attachment-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.3;
 }
 
 .local-fredkicommander .fka-attachment-name {
@@ -866,11 +876,12 @@
 }
 
 .local-fredkicommander .fka-attachment-info {
-    flex: 1;
     color: var(--fka-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 0.76rem;
+}
+
+.local-fredkicommander .fka-attachment-info:empty {
+    display: none;
 }
 
 .local-fredkicommander .fka-attachment-remove {
