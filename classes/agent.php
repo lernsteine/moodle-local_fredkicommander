@@ -95,6 +95,7 @@ class agent {
         $maxrounds = max(1, min(10, (int)get_config('local_fredkicommander', 'maxrounds') ?: 4));
         $reads = [];
         $retried = false;
+        $quizretried = false;
         for ($round = 0; $round <= $maxrounds; $round++) {
             $raw = $this->call([['role' => 'user', 'content' => $prompt]]);
             $answer = $this->parse($raw);
@@ -103,6 +104,16 @@ class agent {
                 $retried = true;
                 $prompt .= "\n\nYour last answer was empty. Answer the instruction again with exactly one JSON object " .
                     'as described, without HTML.';
+                continue;
+            }
+            // A new quiz without questions although questions were asked for: let FredKI complete the plan at once.
+            $incomplete = empty($answer['read']) && $round < $maxrounds && !$quizretried
+                && $this->quiz_without_questions($answer['plan'] ?? [], $message, $attached !== '');
+            if ($incomplete) {
+                $quizretried = true;
+                $prompt .= "\n\n### Your previous answer\n" . $raw . "\n\nYour plan creates a quiz but adds no questions. " .
+                    'Answer again with the complete plan: the same steps plus add_quiz_questions with "cmid": "$N.cmid" ' .
+                    '(N = number of the add_activity step) and the questions themselves in "questions". Do not ask the user.';
                 continue;
             }
             if (empty($answer['read']) || $round == $maxrounds) {
@@ -181,6 +192,32 @@ class agent {
     }
 
     /**
+     * Whether a plan creates a quiz but no questions, although the user asked for questions or attached a document.
+     *
+     * @param mixed $plan raw plan of FredKI
+     * @param string $message instruction of the user
+     * @param bool $hasdocument whether a document is attached
+     * @return bool
+     */
+    protected function quiz_without_questions($plan, string $message, bool $hasdocument): bool {
+        if (!is_array($plan) || !isset($this->tools['add_quiz_questions'])) {
+            return false;
+        }
+        $newquiz = false;
+        foreach ($plan as $step) {
+            $tool = is_array($step) ? (string)($step['tool'] ?? '') : '';
+            if ($tool === 'add_quiz_questions') {
+                return false;
+            }
+            if ($tool === 'add_activity' && strtolower((string)($step['args']['type'] ?? '')) === 'quiz') {
+                $newquiz = true;
+            }
+        }
+        $askedforquestions = preg_match('~frage|question|quiz|test~iu', $message);
+        return $newquiz && ($hasdocument || $askedforquestions);
+    }
+
+    /**
      * The protocol, the context and the tool list for FredKI.
      *
      * @return string
@@ -237,6 +274,7 @@ Always answer with exactly one JSON object and nothing else:
   fitting name (e.g. "Test" or the topic of the attached document) and say so in one sentence.
 - Quiz questions ("Test", "Quiz", "Testfragen", "Fragen"): plan add_activity with type "quiz" (unless the user names an
   existing quiz: then use its cmid from course_overview) and then add_quiz_questions with "cmid": "\$1.cmid".
+  Both steps belong in the same plan, with the questions written out completely. Never create an empty quiz.
   If a document is attached, write the questions only from its content, in the language of the document. Default:
   10 questions, mostly multiple choice with 4 answers and exactly one correct answer, a few true/false; every question
   with a short explanation in "feedback". Questions must be clear, correct and not trivial.

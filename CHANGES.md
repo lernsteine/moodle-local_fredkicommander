@@ -1,5 +1,10 @@
 # Changes
 
+## 1.5.2 (2026-12-03)
+
+- A plan that creates a quiz without questions is sent back to FredKI® at once, so the questions are created in the
+  same step.
+
 ## 1.5.1 (2026-12-03)
 
 - Long documents (up to about 250,000 characters) are kept completely. For each instruction FredKI® gets the parts
