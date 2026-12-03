@@ -58,5 +58,13 @@ function xmldb_local_fredkicommander_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026120602, 'local', 'fredkicommander');
     }
 
+    if ($oldversion < 2026120801) {
+        // Faster answers: models like Qwen 3 skip their long hidden reasoning.
+        if (get_config('local_fredkicommander', 'nothink') === false) {
+            set_config('nothink', 1, 'local_fredkicommander');
+        }
+        upgrade_plugin_savepoint(true, 2026120801, 'local', 'fredkicommander');
+    }
+
     return true;
 }

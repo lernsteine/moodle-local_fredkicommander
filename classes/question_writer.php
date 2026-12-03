@@ -27,7 +27,7 @@ class question_writer {
     /** Questions per request: small batches keep every request short. */
     const BATCH = 3;
     /** Characters of the document per batch. */
-    const BUDGET = 7000;
+    const BUDGET = 5000;
 
     /**
      * Builds the request for one batch.

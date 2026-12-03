@@ -88,6 +88,13 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    $settings->add(new admin_setting_configcheckbox(
+        'local_fredkicommander/nothink',
+        get_string('nothink', 'local_fredkicommander'),
+        get_string('nothink_desc', 'local_fredkicommander'),
+        1
+    ));
+
     $settings->add(new admin_setting_configtext(
         'local_fredkicommander/documentchars',
         get_string('documentchars', 'local_fredkicommander'),

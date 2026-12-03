@@ -31,8 +31,11 @@ const KEYS = [
     'discarded', 'lookedup', 'executing', 'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped',
     'deleteconversation', 'conversationtoolarge', 'attaching', 'attached', 'documentupload', 'questionswriting',
     'questionsprogress', 'questionsdone', 'questionsstopped', 'questionscontinue', 'questionsstop', 'questionsundoall',
-    'questionsremoved', 'questionsunreadable', 'retry', 'errortitle',
+    'questionsremoved', 'questionsunreadable', 'retry', 'errortitle', 'questionselapsed', 'questionsremaining',
+    'timeseconds', 'timeminutes',
 ];
+/** Batches written at the same time (helps if the AI server answers several requests in parallel). */
+const PARALLEL = 2;
 /** Quiz questions written per request. */
 const BATCH = 3;
 const S = {};
@@ -358,6 +361,36 @@ export const init = async(config) => {
     // Quiz questions from a document, written a few at a time ----------------------------------------------------
 
     const cards = new WeakMap();
+    const timers = new Map();
+
+    const duration = (ms) => {
+        const seconds = Math.max(1, Math.round(ms / 1000));
+        return seconds < 90 ? S.timeseconds.replace('{$a}', seconds) : S.timeminutes.replace('{$a}', Math.round(seconds / 60));
+    };
+
+    const progressText = (entry) => {
+        let text = fill(S.questionsprogress, {done: entry.done, total: entry.total});
+        if (entry.state === 'running' && entry.started) {
+            const elapsed = Date.now() - entry.started;
+            if (entry.done > entry.donebefore) {
+                const perquestion = elapsed / (entry.done - entry.donebefore);
+                text += ' · ' + S.questionsremaining.replace('{$a}', duration(perquestion * (entry.total - entry.done)));
+            } else {
+                text += ' · ' + S.questionselapsed.replace('{$a}', duration(elapsed));
+            }
+        }
+        return text;
+    };
+
+    setInterval(() => {
+        timers.forEach((node, entry) => {
+            if (entry.state !== 'running' || !node.isConnected) {
+                timers.delete(entry);
+                return;
+            }
+            node.textContent = progressText(entry);
+        });
+    }, 1000);
 
     const renderQuestions = (entry) => {
         const card = cards.get(entry);
@@ -396,7 +429,11 @@ export const init = async(config) => {
             fillbar.style.width = Math.round(100 * Math.min(entry.done, entry.total) / Math.max(1, entry.total)) + '%';
             bar.appendChild(fillbar);
             card.appendChild(bar);
-            card.appendChild(el('div', 'fka-progress-count', fill(S.questionsprogress, values)));
+            const count = el('div', 'fka-progress-count', progressText(entry));
+            card.appendChild(count);
+            if (entry.state === 'running') {
+                timers.set(entry, count);
+            }
         }
         if (entry.error && entry.state === 'stopped') {
             card.appendChild(el('div', 'fka-error', entry.error));
@@ -434,11 +471,9 @@ export const init = async(config) => {
         return card;
     };
 
-    const writeBatch = async(entry, batches) => {
-        const count = Math.min(BATCH, entry.total - entry.done);
+    const writeBatch = async(entry, count, batch, batches) => {
         const result = await call('local_fredkicommander_questions', {contextid: config.contextid, cmid: entry.cmid,
-            count, batch: entry.batch, batches, focus: entry.focus || '', document: doc ? doc.text : ''});
-        entry.batch++;
+            count, batch, batches, focus: entry.focus || '', document: doc ? doc.text : ''});
         if (result.ok && result.added > 0) {
             entry.done += result.added;
             entry.logids.push(result.logid);
@@ -458,25 +493,48 @@ export const init = async(config) => {
         setBusy(true);
         renderQuestions(entry);
         const batches = Math.ceil(entry.total / BATCH);
-        let failures = 0;
-        while (entry.done < entry.total && !entry.stop && failures < 2) {
-            try {
-                // One batch after the other: every request stays short.
-                const ok = await writeBatch(entry, batches);
-                failures = ok ? 0 : failures + 1;
-            } catch (error) {
-                entry.error = plainText(error && (error.message || error.error)) || S.agenttimeout;
-                failures = 2;
-            }
-            renderQuestions(entry);
-            scroll();
-            save();
+        entry.started = Date.now();
+        entry.donebefore = entry.done;
+        const queue = [];
+        for (let rest = entry.total - entry.done; rest > 0; rest -= BATCH) {
+            queue.push(Math.min(BATCH, rest));
         }
+        let failures = 0;
+        const worker = async() => {
+            while (queue.length && !entry.stop && failures < 2) {
+                const count = queue.shift();
+                const batch = entry.batch++;
+                try {
+                    const ok = await writeBatch(entry, count, batch, batches);
+                    if (!ok) {
+                        failures++;
+                        queue.push(count);
+                    }
+                } catch (error) {
+                    entry.error = plainText(error && (error.message || error.error)) || S.agenttimeout;
+                    failures = 2;
+                }
+                if (failures < 2 && entry.done > 0) {
+                    entry.error = '';
+                }
+                renderQuestions(entry);
+                scroll();
+                save();
+            }
+        };
+        const workers = [];
+        for (let i = 0; i < PARALLEL; i++) {
+            workers.push(worker());
+        }
+        await Promise.all(workers);
+        entry.done = Math.min(entry.done, entry.total);
         entry.state = entry.done >= entry.total ? 'done' : 'stopped';
         if (entry.state === 'done') {
             entry.error = '';
         }
         delete entry.stop;
+        delete entry.started;
+        delete entry.donebefore;
         remember('assistant', fill(entry.state === 'done' ? S.questionsdone : S.questionsstopped,
             {done: entry.done, total: entry.total, quiz: entry.quiz}));
         renderQuestions(entry);

@@ -52,6 +52,8 @@ $functions = [
         'type' => 'write',
         'ajax' => true,
         'loginrequired' => true,
+        // Several batches may run at the same time.
+        'readonlysession' => true,
     ],
     'local_fredkicommander_history' => [
         'classname' => \local_fredkicommander\external\history::class,

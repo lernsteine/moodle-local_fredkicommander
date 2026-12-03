@@ -465,6 +465,11 @@ TXT;
             $headers[] = 'Authorization: Bearer ' . $apikey;
         }
         $curl->setHeader($headers);
+        if (get_config('local_fredkicommander', 'nothink') && $messages) {
+            // Models like Qwen otherwise "think" for a long time before they answer.
+            $last = count($messages) - 1;
+            $messages[$last]['content'] .= "\n\n/no_think";
+        }
         $body = json_encode([
             'model' => (string)get_config('local_fredkicommander', 'model') ?: 'fredki',
             'messages' => $messages,

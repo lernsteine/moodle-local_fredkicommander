@@ -1,5 +1,11 @@
 # Changes
 
+## 1.6.1 (2026-12-03)
+
+- Faster: new setting "Faster answers without thinking" (on by default) adds "/no_think" for models like Qwen 3.
+- Quiz questions: two batches run at the same time, smaller excerpts per batch, the progress card shows the time
+  running and the time left.
+
 ## 1.6.0 (2026-12-03)
 
 - Quiz questions from a document are written in small batches (3 at a time) after the quiz was created, so no
