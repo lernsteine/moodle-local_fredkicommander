@@ -43,6 +43,9 @@ class agent {
     /** @var int seconds to wait for the AI model, 0 = setting of the plugin */
     protected $timeout = 0;
 
+    /** @var bool whether the current request writes contents (agent for contents) */
+    protected $forcontent = false;
+
     /**
      * Waits longer for the AI model (e.g. in a background task without a web server time limit).
      *
@@ -433,7 +436,13 @@ TXT;
      */
     public function complete(string $prompt): string {
         \core_php_time_limit::raise(600);
-        return $this->call([['role' => 'user', 'content' => $prompt]]);
+        // Contents are written by the agent for contents, if one is configured.
+        $this->forcontent = true;
+        try {
+            return $this->call([['role' => 'user', 'content' => $prompt]]);
+        } finally {
+            $this->forcontent = false;
+        }
     }
 
     /**
@@ -464,8 +473,11 @@ TXT;
     protected function request(array $messages): string {
         global $CFG;
         require_once($CFG->libdir . '/filelib.php');
-        $endpoint = self::endpoint();
+        $endpoint = self::endpoint($this->forcontent);
         $apikey = trim((string)get_config('local_fredkicommander', 'apikey'));
+        if ($this->forcontent && self::endpoint(true) !== self::endpoint()) {
+            $apikey = trim((string)get_config('local_fredkicommander', 'contentapikey'));
+        }
         if ($endpoint === '') {
             throw new moodle_exception('notconfigured', 'local_fredkicommander');
         }
@@ -533,10 +545,15 @@ TXT;
     /**
      * The configured endpoint; "/chat/completions" is added if it is missing.
      *
+     * @param bool $forcontent the endpoint of the agent for contents (falls back to the main endpoint)
      * @return string
      */
-    public static function endpoint(): string {
-        $endpoint = rtrim(trim((string)get_config('local_fredkicommander', 'endpoint')), '/');
+    public static function endpoint(bool $forcontent = false): string {
+        $setting = $forcontent ? trim((string)get_config('local_fredkicommander', 'contentendpoint')) : '';
+        if ($setting === '') {
+            $setting = (string)get_config('local_fredkicommander', 'endpoint');
+        }
+        $endpoint = rtrim(trim($setting), '/');
         if ($endpoint !== '' && !preg_match('~/chat/completions$~', $endpoint)) {
             $endpoint .= '/chat/completions';
         }

@@ -1,5 +1,10 @@
 # Changes
 
+## 1.7.2 (2026-12-03)
+
+- Optional agent for contents: quiz questions can be written by a separate FredKI® agent (own endpoint and API key)
+  with a simple prompt, so that the plan format of the control agent does not get in the way.
+
 ## 1.7.1 (2026-12-03)
 
 - The time left for quiz questions only counts the time the background task really works, not the wait for the cron.

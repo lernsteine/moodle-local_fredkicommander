@@ -88,6 +88,25 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    $settings->add(new admin_setting_heading(
+        'local_fredkicommander/contentheading',
+        get_string('contentheading', 'local_fredkicommander'),
+        get_string('contentheading_desc', 'local_fredkicommander')
+    ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/contentendpoint',
+        get_string('contentendpoint', 'local_fredkicommander'),
+        get_string('contentendpoint_desc', 'local_fredkicommander'),
+        '',
+        PARAM_URL
+    ));
+    $settings->add(new admin_setting_configpasswordunmask(
+        'local_fredkicommander/contentapikey',
+        get_string('contentapikey', 'local_fredkicommander'),
+        get_string('contentapikey_desc', 'local_fredkicommander'),
+        ''
+    ));
+
     $settings->add(new admin_setting_configcheckbox(
         'local_fredkicommander/nothink',
         get_string('nothink', 'local_fredkicommander'),
