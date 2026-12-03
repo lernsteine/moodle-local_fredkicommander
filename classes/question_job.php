@@ -93,8 +93,12 @@ class question_job {
         global $DB;
         $job = self::get($jobid);
         if (in_array($job->status, ['queued', 'running'], true)) {
-            $DB->set_field('local_fredkicommander_job', 'status', $job->status === 'queued' ? 'stopped' : 'stopping',
-                ['id' => $job->id]);
+            $DB->set_field(
+                'local_fredkicommander_job',
+                'status',
+                $job->status === 'queued' ? 'stopped' : 'stopping',
+                ['id' => $job->id]
+            );
         }
     }
 
@@ -105,8 +109,11 @@ class question_job {
      */
     public static function run(int $jobid): void {
         global $DB;
-        $DB->delete_records_select('local_fredkicommander_job', 'timemodified < :old AND status IN (:a, :b, :c)',
-            ['old' => time() - self::KEEP, 'a' => 'done', 'b' => 'stopped', 'c' => 'failed']);
+        $DB->delete_records_select(
+            'local_fredkicommander_job',
+            'timemodified < :old AND status IN (:a, :b, :c)',
+            ['old' => time() - self::KEEP, 'a' => 'done', 'b' => 'stopped', 'c' => 'failed']
+        );
         $job = $DB->get_record('local_fredkicommander_job', ['id' => $jobid]);
         if (!$job || !in_array($job->status, ['queued', 'running'], true)) {
             return;
