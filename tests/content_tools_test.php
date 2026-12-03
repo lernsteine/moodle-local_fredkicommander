@@ -118,7 +118,14 @@ final class content_tools_test extends \advanced_testcase {
         $this->assertCount(1, content_writer::parse('glossary', $plan));
         $this->assertCount(2, content_writer::parse('book', '[{"title":"A","content":"B"},{"title":"C","content":"D"}]'));
         $this->assertNull(content_writer::parse('book', '{"reply":"Bitte bestätigen.","read":[],"plan":[]}'));
-        $this->assertStringContainsString('{"tool":"add_book_chapters"', content_writer::prompt('book', 'Text.', '',
-            'Buch', 1, ['Einleitung'], 7));
+        $this->assertStringContainsString('{"tool":"add_book_chapters"', content_writer::prompt(
+            'book',
+            'Text.',
+            '',
+            'Buch',
+            1,
+            ['Einleitung'],
+            7
+        ));
     }
 }

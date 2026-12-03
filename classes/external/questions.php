@@ -88,8 +88,14 @@ class questions extends external_api {
         $chat = chat_context::get($params['contextid']);
         switch ($params['action']) {
             case 'start':
-                $job = question_job::start($chat, $params['cmid'], $params['total'], $params['focus'], $params['document'],
-                    $params['kind']);
+                $job = question_job::start(
+                    $chat,
+                    $params['cmid'],
+                    $params['total'],
+                    $params['focus'],
+                    $params['document'],
+                    $params['kind']
+                );
                 break;
             case 'stop':
                 question_job::stop($params['jobid']);

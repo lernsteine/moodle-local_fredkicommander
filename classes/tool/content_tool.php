@@ -259,8 +259,10 @@ abstract class content_tool extends base {
                 continue;
             }
             if (count(array_filter($lines, fn($l) => preg_match('~^[-*•]\s+~u', $l))) === count($lines)) {
-                $html .= '<ul>' . implode('', array_map(fn($l) => '<li>' . s(preg_replace('~^[-*•]\s+~u', '', $l)) . '</li>',
-                    $lines)) . '</ul>';
+                $html .= '<ul>' . implode('', array_map(
+                    fn($l) => '<li>' . s(preg_replace('~^[-*•]\s+~u', '', $l)) . '</li>',
+                    $lines
+                )) . '</ul>';
             } else if (count($lines) === 1 && preg_match('~^#{1,4}\s+(.+)$~u', $lines[0], $m)) {
                 $html .= '<h4>' . s(trim($m[1], '# ')) . '</h4>';
             } else {
