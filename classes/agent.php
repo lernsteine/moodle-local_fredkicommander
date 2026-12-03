@@ -274,10 +274,11 @@ Always answer with exactly one JSON object and nothing else:
   fitting name (e.g. "Test" or the topic of the attached document) and say so in one sentence.
 - Quiz questions ("Test", "Quiz", "Testfragen", "Fragen"): plan add_activity with type "quiz" (unless the user names an
   existing quiz: then use its cmid from course_overview) and then add_quiz_questions with "cmid": "\$1.cmid".
-  Both steps belong in the same plan, with the questions written out completely. Never create an empty quiz.
-  If a document is attached, write the questions only from its content, in the language of the document. Default:
-  10 questions, mostly multiple choice with 4 answers and exactly one correct answer, a few true/false; every question
-  with a short explanation in "feedback". Questions must be clear, correct and not trivial.
+  Both steps belong in the same plan. Never create an empty quiz.
+  If a document is attached: do NOT write the questions yourself. Use add_quiz_questions with "count" (default 10)
+  and, if the user names a topic or chapter, "focus" (e.g. "Methodik"). Moodle then writes the questions from the
+  document step by step. Without a document write the questions yourself in "questions": default 10, mostly multiple
+  choice with 4 answers and exactly one correct answer, a few true/false, each with a short explanation in "feedback".
 - If a search result has "exact": true, the user named that setting; use it and ignore the other hits.
 - Read instructions the way a person means them: "set the site to forcelogin", "turn on X" or "activate X" for an
   on/off setting means value 1; "turn off", "disable" means 0. If you guessed, say so in one short sentence in "reply"
@@ -410,6 +411,17 @@ TXT;
      */
     protected function json($data): string {
         return json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Sends one prompt to the AI model and returns the raw answer (e.g. to write quiz questions).
+     *
+     * @param string $prompt
+     * @return string
+     */
+    public function complete(string $prompt): string {
+        \core_php_time_limit::raise(600);
+        return $this->call([['role' => 'user', 'content' => $prompt]]);
     }
 
     /**

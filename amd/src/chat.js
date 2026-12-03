@@ -29,9 +29,22 @@ import {getStrings} from "core/str";
 const KEYS = [
     'agenttimeout', 'errordetails', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo',
     'discarded', 'lookedup', 'executing', 'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped',
-    'deleteconversation', 'conversationtoolarge', 'attaching', 'attached', 'documentupload',
+    'deleteconversation', 'conversationtoolarge', 'attaching', 'attached', 'documentupload', 'questionswriting',
+    'questionsprogress', 'questionsdone', 'questionsstopped', 'questionscontinue', 'questionsstop', 'questionsundoall',
+    'questionsremoved', 'questionsunreadable', 'retry', 'errortitle',
 ];
+/** Quiz questions written per request. */
+const BATCH = 3;
 const S = {};
+
+/**
+ * Fills the placeholders {$a->name} of a language string.
+ *
+ * @param {String} text
+ * @param {Object} values
+ * @returns {String}
+ */
+const fill = (text, values) => text.replace(/\{\$a->(\w+)\}/g, (match, key) => (values[key] ?? '') + '');
 
 /**
  * Creates an element.
@@ -285,6 +298,7 @@ export const init = async(config) => {
                 entry.state = 'done';
                 entry.results = response.results;
                 drawResults(entry, card);
+                response.results.filter((result) => result.ok && result.generate > 0).forEach((result) => startQuestions(result));
                 remember('assistant', S.executed + '\n' + response.results.map((r) => r.ok ? r.summary :
                     S.stepfailed + ' ' + r.error).join('\n'));
                 save();
@@ -341,6 +355,184 @@ export const init = async(config) => {
         return card;
     };
 
+    // Quiz questions from a document, written a few at a time ----------------------------------------------------
+
+    const cards = new WeakMap();
+
+    const renderQuestions = (entry) => {
+        const card = cards.get(entry);
+        if (!card) {
+            return;
+        }
+        card.replaceChildren();
+        card.classList.toggle('fka-running', entry.state === 'running');
+        const head = el('div', 'fka-progress-head');
+        let symbol = '';
+        if (entry.state === 'done') {
+            symbol = '✓';
+        } else if (entry.state === 'undone') {
+            symbol = '↺';
+        }
+        head.appendChild(el('span', 'fka-progress-icon', symbol));
+        const values = {done: entry.done, total: entry.total, quiz: entry.quiz};
+        let title = S.questionswriting;
+        if (entry.state === 'done') {
+            title = fill(S.questionsdone, values);
+        } else if (entry.state === 'stopped') {
+            title = fill(S.questionsstopped, values);
+        } else if (entry.state === 'undone') {
+            title = S.questionsremoved;
+        }
+        const titles = el('div', 'fka-progress-titles');
+        titles.appendChild(el('div', 'fka-progress-title', title));
+        if (entry.quiz && entry.state === 'running') {
+            titles.appendChild(el('div', 'fka-progress-sub', entry.quiz + (entry.focus ? ' · ' + entry.focus : '')));
+        }
+        head.appendChild(titles);
+        card.appendChild(head);
+        if (entry.state !== 'undone') {
+            const bar = el('div', 'fka-progress');
+            const fillbar = el('div', 'fka-progress-bar');
+            fillbar.style.width = Math.round(100 * Math.min(entry.done, entry.total) / Math.max(1, entry.total)) + '%';
+            bar.appendChild(fillbar);
+            card.appendChild(bar);
+            card.appendChild(el('div', 'fka-progress-count', fill(S.questionsprogress, values)));
+        }
+        if (entry.error && entry.state === 'stopped') {
+            card.appendChild(el('div', 'fka-error', entry.error));
+        }
+        const actions = el('div', 'fka-actions');
+        const button = (label, className, handler) => {
+            const node = el('button', 'btn btn-sm fka-pill ' + className, label);
+            node.type = 'button';
+            node.addEventListener('click', handler);
+            actions.appendChild(node);
+            return node;
+        };
+        if (entry.state === 'running') {
+            button(S.questionsstop, 'btn-outline-secondary', () => {
+                entry.stop = true;
+            });
+        } else if (entry.state === 'stopped' && entry.done < entry.total) {
+            button(S.questionscontinue, 'btn-primary', () => runQuestions(entry));
+        }
+        if (entry.state !== 'running' && entry.state !== 'undone' && entry.logids.length) {
+            button(S.questionsundoall, 'btn-link fka-undo', (e) => undoQuestions(entry, e.currentTarget));
+        }
+        if (actions.children.length) {
+            card.appendChild(actions);
+        }
+    };
+
+    const drawQuestions = (entry, live) => {
+        if (!live && entry.state === 'running') {
+            entry.state = 'stopped';
+        }
+        const card = el('div', 'fka-plan fka-progress-card');
+        cards.set(entry, card);
+        renderQuestions(entry);
+        return card;
+    };
+
+    const writeBatch = async(entry, batches) => {
+        const count = Math.min(BATCH, entry.total - entry.done);
+        const result = await call('local_fredkicommander_questions', {contextid: config.contextid, cmid: entry.cmid,
+            count, batch: entry.batch, batches, focus: entry.focus || '', document: doc ? doc.text : ''});
+        entry.batch++;
+        if (result.ok && result.added > 0) {
+            entry.done += result.added;
+            entry.logids.push(result.logid);
+            return true;
+        }
+        entry.error = result.error || S.questionsunreadable;
+        return false;
+    };
+
+    const runQuestions = async(entry) => {
+        if (busy) {
+            return;
+        }
+        entry.state = 'running';
+        entry.error = '';
+        entry.stop = false;
+        setBusy(true);
+        renderQuestions(entry);
+        const batches = Math.ceil(entry.total / BATCH);
+        let failures = 0;
+        while (entry.done < entry.total && !entry.stop && failures < 2) {
+            try {
+                // One batch after the other: every request stays short.
+                // eslint-disable-next-line no-await-in-loop
+                const ok = await writeBatch(entry, batches);
+                failures = ok ? 0 : failures + 1;
+            } catch (error) {
+                entry.error = plainText(error && (error.message || error.error)) || S.agenttimeout;
+                failures = 2;
+            }
+            renderQuestions(entry);
+            scroll();
+            save();
+        }
+        entry.state = entry.done >= entry.total ? 'done' : 'stopped';
+        if (entry.state === 'done') {
+            entry.error = '';
+        }
+        delete entry.stop;
+        remember('assistant', fill(entry.state === 'done' ? S.questionsdone : S.questionsstopped,
+            {done: entry.done, total: entry.total, quiz: entry.quiz}));
+        renderQuestions(entry);
+        save();
+        setBusy(false);
+        scroll();
+    };
+
+    const startQuestions = (result) => {
+        const entry = add({t: 'questions', cmid: result.cmid, quiz: result.quiz || '', focus: result.focus || '',
+            total: result.generate, done: 0, batch: 0, logids: [], state: 'stopped', error: ''});
+        runQuestions(entry);
+    };
+
+    const undoQuestions = async(entry, node) => {
+        node.disabled = true;
+        try {
+            for (const logid of entry.logids.slice().reverse()) {
+                // eslint-disable-next-line no-await-in-loop
+                await call('local_fredkicommander_revert', {logid});
+            }
+            entry.logids = [];
+            entry.done = 0;
+            entry.batch = 0;
+            entry.state = 'undone';
+            remember('assistant', S.questionsremoved);
+        } catch (error) {
+            node.disabled = false;
+            Notification.exception(error);
+        }
+        renderQuestions(entry);
+        save();
+    };
+
+    const drawError = (entry) => {
+        const card = el('div', 'fka-errorcard');
+        const head = el('div', 'fka-errorcard-head');
+        head.appendChild(el('span', 'fka-errorcard-icon', '!'));
+        head.appendChild(el('span', 'fka-errorcard-title', S.errortitle));
+        card.appendChild(head);
+        card.appendChild(el('div', 'fka-errorcard-text', entry.text));
+        if (entry.retry) {
+            const again = el('button', 'btn btn-primary btn-sm fka-pill', S.retry);
+            again.type = 'button';
+            again.addEventListener('click', () => send(entry.retry, true));
+            const actions = el('div', 'fka-actions');
+            actions.appendChild(again);
+            card.appendChild(actions);
+        }
+        if (entry.details) {
+            card.appendChild(drawDetails(S.errordetails, entry.details));
+        }
+        return card;
+    };
+
     const draw = (entry, live) => {
         switch (entry.t) {
             case 'user':
@@ -352,6 +544,10 @@ export const init = async(config) => {
                 return drawDetails(entry.summary, entry.text);
             case 'divider':
                 return el('div', 'fka-divider', entry.text);
+            case 'questions':
+                return drawQuestions(entry, live);
+            case 'error':
+                return drawError(entry);
             case 'file': {
                 const row = el('div', 'fka-row fka-row-user');
                 row.appendChild(el('span', 'fka-file-entry', S.attached + ': ' + entry.name));
@@ -422,9 +618,8 @@ export const init = async(config) => {
         return (box.textContent || '').trim();
     };
 
-    const showError = (error) => {
+    const showError = (error, retry) => {
         const message = plainText(error && (error.message || error.error));
-        add({t: 'assistant', text: message || S.agenttimeout});
         // Technical details help to find the cause (e.g. a timeout of the web server).
         const info = {};
         ['errorcode', 'message', 'error', 'exception', 'debuginfo', 'backtrace', 'status', 'statusText'].forEach((key) => {
@@ -435,10 +630,10 @@ export const init = async(config) => {
         if (!Object.keys(info).length) {
             info.error = String(error);
         }
-        add({t: 'details', summary: S.errordetails, text: JSON.stringify(info, null, 2)});
+        add({t: 'error', text: message || S.agenttimeout, details: JSON.stringify(info, null, 2), retry: retry || ''});
     };
 
-    const send = (text) => {
+    const send = (text, again) => {
         if (busy || !text.trim()) {
             return;
         }
@@ -446,11 +641,16 @@ export const init = async(config) => {
             add({t: 'file', name: doc.name});
             doc.announced = true;
         }
-        add({t: 'user', text});
+        if (!again) {
+            add({t: 'user', text});
+        }
         const thinking = addTyping();
         setBusy(true);
         const previous = JSON.stringify(history);
-        remember('user', text);
+        if (!again) {
+            remember('user', text);
+        }
+        let pending = [];
         const args = {contextid: config.contextid, message: text, history: previous};
         if (doc) {
             args.document = doc.text;
@@ -472,6 +672,7 @@ export const init = async(config) => {
                 remember('assistant', response.reply + (planText ? '\n' + S.planheading + '\n' + planText : ''));
                 if (response.executed) {
                     add({t: 'results', results: response.results});
+                    pending = response.results.filter((result) => result.ok && result.generate > 0);
                     remember('assistant', S.executed + '\n' + response.results.map((r) => r.ok ? r.summary :
                         S.stepfailed + ' ' + r.error).join('\n'));
                 } else if (response.steps.length) {
@@ -483,11 +684,12 @@ export const init = async(config) => {
             })
             .catch((error) => {
                 thinking.remove();
-                showError(error);
+                showError(error, text);
             })
             .finally(() => {
                 setBusy(false);
                 input.focus();
+                pending.forEach((result) => startQuestions(result));
             });
     };
 

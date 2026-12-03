@@ -1,5 +1,11 @@
 # Changes
 
+## 1.6.0 (2026-12-03)
+
+- Quiz questions from a document are written in small batches (3 at a time) after the quiz was created, so no
+  request takes too long. A progress card shows how far it is; it can be stopped, continued and undone as a whole.
+- Errors are shown as a card with "Try again".
+
 ## 1.5.3 (2026-12-03)
 
 - The note about a long document is shown completely below the file name.

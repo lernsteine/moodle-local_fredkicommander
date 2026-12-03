@@ -151,6 +151,67 @@ class document {
     }
 
     /**
+     * One of several slices of a document (e.g. for the 2nd of 4 batches of quiz questions), so that every batch
+     * works on a different part. Within the slice, parts that fit the words come first.
+     *
+     * @param string $text whole text
+     * @param string[] $words words of the topic (lower case), may be empty
+     * @param int $budget maximum characters
+     * @param int $slice number of the slice, from 0
+     * @param int $slices number of slices
+     * @return string
+     */
+    public static function slice(string $text, array $words, int $budget, int $slice, int $slices): string {
+        $chunks = self::chunks($text);
+        $count = count($chunks);
+        $slices = max(1, $slices);
+        if ($words) {
+            // With a topic: the matching parts of the whole document, a different group for every batch.
+            $scores = [];
+            foreach ($chunks as $i => $chunk) {
+                $lower = \core_text::strtolower($chunk);
+                $scores[$i] = 0;
+                foreach ($words as $word) {
+                    $scores[$i] += substr_count($lower, $word);
+                }
+            }
+            arsort($scores);
+            $matching = array_keys(array_filter($scores, fn($s) => $s > 0));
+            if ($matching) {
+                $per = max(1, (int)ceil(count($matching) / $slices));
+                $group = array_slice($matching, ($slice % $slices) * $per, $per) ?: $matching;
+                sort($group);
+                return self::join($chunks, $group, $budget);
+            }
+        }
+        $from = (int)floor(($slice % $slices) * $count / $slices);
+        $to = max($from + 1, (int)floor((($slice % $slices) + 1) * $count / $slices));
+        return self::excerpt(implode("\n\n", array_slice($chunks, $from, $to - $from)), [], $budget);
+    }
+
+    /**
+     * Joins chosen parts within a budget.
+     *
+     * @param string[] $chunks
+     * @param int[] $chosen
+     * @param int $budget
+     * @return string
+     */
+    protected static function join(array $chunks, array $chosen, int $budget): string {
+        $parts = [];
+        $used = 0;
+        foreach ($chosen as $i) {
+            $length = \core_text::strlen($chunks[$i]) + 30;
+            if ($used + $length > $budget && $parts) {
+                break;
+            }
+            $parts[] = $chunks[$i];
+            $used += $length;
+        }
+        return implode("\n[...]\n", $parts);
+    }
+
+    /**
      * Divides a text into parts of about CHUNK characters along paragraphs.
      *
      * @param string $text

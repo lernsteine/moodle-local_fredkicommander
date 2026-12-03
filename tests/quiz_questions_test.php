@@ -25,6 +25,7 @@ namespace local_fredkicommander;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_fredkicommander\document
  * @covers     \local_fredkicommander\tool\add_quiz_questions
+ * @covers     \local_fredkicommander\question_writer
  */
 final class quiz_questions_test extends \advanced_testcase {
     /**
@@ -94,10 +95,20 @@ final class quiz_questions_test extends \advanced_testcase {
         $this->assertEquals(2, $DB->count_records('qtype_multichoice_options', []));
         $this->assertEquals(1, $DB->count_records('qtype_multichoice_options', ['single' => 0]));
 
+        $quizcmid = (int)get_coursemodule_from_instance('quiz', $quiz->id)->id;
+
         // Undo removes the questions again.
         logger::revert($results[1]['logid']);
         $this->assertEquals(0, $DB->count_records('quiz_slots', ['quizid' => $quiz->id]));
         $this->assertEquals(0, $DB->count_records('question', ['qtype' => 'truefalse']));
+
+        // With an attached document the questions are written afterwards: the step only reports how many.
+        $results = plan::execute($chat, [['tool' => 'add_quiz_questions', 'args' => ['cmid' => $quizcmid, 'count' => 7,
+            'focus' => 'Methodik']]]);
+        $this->assertTrue($results[0]['ok'], $results[0]['error']);
+        $this->assertEquals(7, $results[0]['generate']);
+        $this->assertEquals('Methodik', $results[0]['focus']);
+        $this->assertEquals(0, $DB->count_records('quiz_slots', ['quizid' => $quiz->id]));
 
         // Incomplete questions are refused.
         $tool = registry::get($chat, 'add_quiz_questions');
@@ -108,5 +119,28 @@ final class quiz_questions_test extends \advanced_testcase {
         } catch (\moodle_exception $e) {
             $this->assertEquals('invalidquestion', $e->errorcode);
         }
+    }
+
+    /**
+     * Answers of the model are read even with extra text around the JSON list.
+     */
+    public function test_question_writer_parse(): void {
+        $list = '[{"type":"truefalse","text":"A","correct":true}]';
+        $this->assertCount(1, question_writer::parse($list));
+        $this->assertCount(1, question_writer::parse("Gern!\n```json\n" . $list . "\n```"));
+        $this->assertCount(1, question_writer::parse('{"questions":' . $list . '}'));
+        $this->assertNull(question_writer::parse('Keine Fragen.'));
+
+        // Every batch works on a different part of the document.
+        $text = '';
+        for ($i = 1; $i <= 40; $i++) {
+            $text .= "Kapitel $i\n" . str_repeat("Text $i. ", 150) . "\n\n";
+        }
+        $first = document::slice($text, [], 7000, 0, 4);
+        $last = document::slice($text, [], 7000, 3, 4);
+        $this->assertStringContainsString('Kapitel 1', $first);
+        $this->assertStringNotContainsString('Kapitel 35', $first);
+        $this->assertStringContainsString('Kapitel 3', $last);
+        $this->assertStringNotContainsString('Kapitel 1', $last);
     }
 }

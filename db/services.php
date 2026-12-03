@@ -46,6 +46,13 @@ $functions = [
         'ajax' => true,
         'loginrequired' => true,
     ],
+    'local_fredkicommander_questions' => [
+        'classname' => \local_fredkicommander\external\questions::class,
+        'description' => 'Writes a few quiz questions from the attached document and adds them to the quiz.',
+        'type' => 'write',
+        'ajax' => true,
+        'loginrequired' => true,
+    ],
     'local_fredkicommander_history' => [
         'classname' => \local_fredkicommander\external\history::class,
         'description' => 'Chat history of the current user: list, load, save and delete conversations.',

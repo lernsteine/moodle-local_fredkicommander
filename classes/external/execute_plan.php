@@ -81,6 +81,10 @@ class execute_plan extends external_api {
                 'error' => new external_value(PARAM_TEXT, 'error'),
                 'logid' => new external_value(PARAM_INT, 'log id'),
                 'revertible' => new external_value(PARAM_BOOL, 'can be reverted'),
+                'generate' => new external_value(PARAM_INT, 'quiz questions still to be written', VALUE_DEFAULT, 0),
+                'cmid' => new external_value(PARAM_INT, 'quiz for the questions', VALUE_DEFAULT, 0),
+                'focus' => new external_value(PARAM_TEXT, 'topic of the questions', VALUE_DEFAULT, ''),
+                'quiz' => new external_value(PARAM_TEXT, 'name of the quiz', VALUE_DEFAULT, ''),
             ])),
         ]);
     }

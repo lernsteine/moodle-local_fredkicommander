@@ -90,7 +90,7 @@ class plan {
             $name = (string)($step['tool'] ?? '');
             $args = is_array($step['args'] ?? null) ? $step['args'] : [];
             $item = ['index' => $index, 'tool' => $name, 'ok' => false, 'summary' => '', 'error' => '', 'logid' => 0,
-                'revertible' => false];
+                'revertible' => false, 'generate' => 0, 'cmid' => 0, 'focus' => '', 'quiz' => ''];
             $transaction = null;
             try {
                 $args = self::resolve($args, $done);
@@ -107,6 +107,13 @@ class plan {
                 $item['ok'] = true;
                 $item['summary'] = (string)$out['summary'];
                 $item['revertible'] = !empty($out['undo']);
+                if (!empty($out['result']['generate'])) {
+                    // Quiz questions that are written afterwards from the attached document.
+                    $item['generate'] = (int)$out['result']['generate'];
+                    $item['cmid'] = (int)$out['result']['cmid'];
+                    $item['focus'] = (string)($out['result']['focus'] ?? '');
+                    $item['quiz'] = (string)($out['result']['quiz'] ?? '');
+                }
             } catch (\Throwable $e) {
                 if ($transaction) {
                     try {

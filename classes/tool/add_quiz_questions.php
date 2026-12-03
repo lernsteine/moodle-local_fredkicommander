@@ -41,7 +41,9 @@ class add_quiz_questions extends base {
             'JSON list, each item one of: {"type":"multichoice","text":"Question?","answers":[{"text":"A","correct":true,' .
             '"feedback":"Why"},{"text":"B","correct":false}],"feedback":"Explanation"} (one or more correct answers, ' .
             '3-5 answers) | {"type":"truefalse","text":"Statement.","correct":true,"feedback":"Explanation"} | ' .
-            '{"type":"shortanswer","text":"Question?","answers":["accepted answer","other accepted spelling"]}.';
+            '{"type":"shortanswer","text":"Question?","answers":["accepted answer","other accepted spelling"]}. ' .
+            'With an attached document give "count" (and optional "focus") instead of "questions": Moodle writes the ' .
+            'questions from the document afterwards.';
     }
 
     /**
@@ -52,7 +54,9 @@ class add_quiz_questions extends base {
     public function params(): array {
         return [
             'cmid' => [PARAM_INT, true, 'course module id of the quiz'],
-            'questions' => [self::PARAM_JSON, true, 'list of questions as described'],
+            'questions' => [self::PARAM_JSON, false, 'list of questions as described'],
+            'count' => [PARAM_INT, false, 'number of questions Moodle writes from the attached document (instead of questions)'],
+            'focus' => [PARAM_TEXT, false, 'topic or chapter of the document the questions are about (with count)'],
         ];
     }
 
@@ -151,6 +155,17 @@ class add_quiz_questions extends base {
     }
 
     /**
+     * Number of questions to write from the document.
+     *
+     * @param array $args
+     * @return int
+     */
+    protected static function count(array $args): int {
+        $count = (int)($args['count'] ?? 0);
+        return max(1, min(self::MAXQUESTIONS, $count ?: 10));
+    }
+
+    /**
      * Readable description of what the call will do.
      *
      * @param array $args
@@ -158,6 +173,10 @@ class add_quiz_questions extends base {
      */
     public function preview(array $args): string {
         [$cm] = $this->load($args['cmid']);
+        if (empty($args['questions'])) {
+            return get_string('tool_generate_quiz_questions', 'local_fredkicommander', (object)[
+                'count' => self::count($args), 'quiz' => format_string($cm->name)]);
+        }
         $questions = self::normalise($args['questions']);
         return get_string('tool_add_quiz_questions', 'local_fredkicommander', (object)[
             'count' => count($questions), 'quiz' => format_string($cm->name)]);
@@ -174,6 +193,17 @@ class add_quiz_questions extends base {
         require_once($CFG->libdir . '/questionlib.php');
         require_once($CFG->dirroot . '/mod/quiz/locallib.php');
         [$cm, $quiz, $context] = $this->load($args['cmid']);
+        if (empty($args['questions'])) {
+            // The questions are written afterwards, a few at a time (see external\questions).
+            $count = self::count($args);
+            return [
+                'result' => ['cmid' => (int)$cm->id, 'generate' => $count, 'focus' => (string)($args['focus'] ?? ''),
+                    'quiz' => format_string($cm->name)],
+                'summary' => get_string('done_generate_quiz_questions', 'local_fredkicommander', (object)[
+                    'count' => $count, 'quiz' => format_string($cm->name)]),
+                'undo' => null,
+            ];
+        }
         $questions = self::normalise($args['questions']);
         if (quiz_has_attempts($quiz->id)) {
             throw new moodle_exception('quizhasattempts', 'local_fredkicommander', '', format_string($quiz->name));
