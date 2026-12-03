@@ -1,5 +1,10 @@
 # Changes
 
+## 1.6.4 (2026-12-03)
+
+- Quiz questions: the request uses the same answer format as all other instructions (plan step add_quiz_questions),
+  because agents often have this format as their fixed system prompt. Questions are found in every common form.
+
 ## 1.6.3 (2026-12-03)
 
 - Quiz questions: a batch that takes too long is tried again in smaller parts, one batch at a time, instead of

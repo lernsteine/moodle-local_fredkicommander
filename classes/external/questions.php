@@ -101,7 +101,7 @@ class questions extends external_api {
             $excerpt = document::slice($text, $words, question_writer::BUDGET, $params['batch'], $params['batches']);
         }
         $existing = question_writer::existing((int)$cm->instance);
-        $prompt = question_writer::prompt($excerpt, $focus, format_string($cm->name), $count, $existing);
+        $prompt = question_writer::prompt($excerpt, $focus, format_string($cm->name), $count, $existing, (int)$cm->id);
 
         $result = ['added' => 0, 'ok' => false, 'summary' => '', 'error' => '', 'logid' => 0];
         $agent = new agent($chat);
@@ -110,7 +110,8 @@ class questions extends external_api {
             $raw = $agent->complete($prompt);
             $questions = question_writer::parse($raw);
             if ($questions === null) {
-                $again = $prompt . "\n\nAnswer with the JSON list only, starting with [ and ending with ].";
+                $again = $prompt . "\n\nYour last answer contained no questions. Write the {$count} questions now, " .
+                    'in "plan" as shown. Do not ask the user.';
                 $raw = $agent->complete($again);
                 $questions = question_writer::parse($raw);
             }

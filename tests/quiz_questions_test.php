@@ -131,6 +131,10 @@ final class quiz_questions_test extends \advanced_testcase {
         $this->assertCount(1, question_writer::parse("Gern!\n" . $fence . "json\n" . $list . "\n" . $fence));
         $this->assertCount(1, question_writer::parse('{"questions":' . $list . '}'));
         $this->assertNull(question_writer::parse('Keine Fragen.'));
+        // Answers in the plan format of the agent.
+        $this->assertNull(question_writer::parse('{"reply": "Bitte bestätige den Plan.", "read": [], "plan": []}'));
+        $plan = '{"reply":"","read":[],"plan":[{"tool":"add_quiz_questions","args":{"cmid":5,"questions":' . $list . '}}]}';
+        $this->assertCount(1, question_writer::parse($plan));
 
         // Different formats of AI models are understood; unusable questions are left out.
         $formats = \local_fredkicommander\tool\add_quiz_questions::normalise([
