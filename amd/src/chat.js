@@ -400,24 +400,9 @@ export const init = async(config) => {
         card.replaceChildren();
         card.classList.toggle('fka-running', entry.state === 'running');
         const head = el('div', 'fka-progress-head');
-        let symbol = '';
-        if (entry.state === 'done') {
-            symbol = '✓';
-        } else if (entry.state === 'undone') {
-            symbol = '↺';
-        }
-        head.appendChild(el('span', 'fka-progress-icon', symbol));
-        const values = {done: entry.done, total: entry.total, quiz: entry.quiz};
-        let title = S.questionswriting;
-        if (entry.state === 'done') {
-            title = fill(S.questionsdone, values);
-        } else if (entry.state === 'stopped') {
-            title = fill(S.questionsstopped, values);
-        } else if (entry.state === 'undone') {
-            title = S.questionsremoved;
-        }
+        head.appendChild(el('span', 'fka-progress-icon', {done: '✓', undone: '↺'}[entry.state] || ''));
         const titles = el('div', 'fka-progress-titles');
-        titles.appendChild(el('div', 'fka-progress-title', title));
+        titles.appendChild(el('div', 'fka-progress-title', progressTitle(entry)));
         if (entry.quiz && entry.state === 'running') {
             titles.appendChild(el('div', 'fka-progress-sub', entry.quiz + (entry.focus ? ' · ' + entry.focus : '')));
         }
@@ -438,13 +423,33 @@ export const init = async(config) => {
         if (entry.error && entry.state === 'stopped') {
             card.appendChild(el('div', 'fka-error', entry.error));
         }
+        const actions = progressActions(entry);
+        if (actions.children.length) {
+            card.appendChild(actions);
+        }
+    };
+
+    const progressTitle = (entry) => {
+        const values = {done: entry.done, total: entry.total, quiz: entry.quiz};
+        switch (entry.state) {
+            case 'done':
+                return fill(S.questionsdone, values);
+            case 'stopped':
+                return fill(S.questionsstopped, values);
+            case 'undone':
+                return S.questionsremoved;
+            default:
+                return S.questionswriting;
+        }
+    };
+
+    const progressActions = (entry) => {
         const actions = el('div', 'fka-actions');
         const button = (label, className, handler) => {
             const node = el('button', 'btn btn-sm fka-pill ' + className, label);
             node.type = 'button';
             node.addEventListener('click', handler);
             actions.appendChild(node);
-            return node;
         };
         if (entry.state === 'running') {
             button(S.questionsstop, 'btn-outline-secondary', () => {
@@ -456,9 +461,7 @@ export const init = async(config) => {
         if (entry.state !== 'running' && entry.state !== 'undone' && entry.logids.length) {
             button(S.questionsundoall, 'btn-link fka-undo', (e) => undoQuestions(entry, e.currentTarget));
         }
-        if (actions.children.length) {
-            card.appendChild(actions);
-        }
+        return actions;
     };
 
     const drawQuestions = (entry, live) => {
