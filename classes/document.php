@@ -180,7 +180,7 @@ class document {
         }
         $done = true;
         $base = __DIR__ . '/../lib/pdfparser/';
-        spl_autoload_register(function($class) use ($base) {
+        spl_autoload_register(function ($class) use ($base) {
             if (strpos($class, 'Smalot\\PdfParser\\') !== 0) {
                 return;
             }

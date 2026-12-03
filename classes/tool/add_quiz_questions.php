@@ -104,8 +104,10 @@ class add_quiz_questions extends base {
             $type = ['truefalse' => 'truefalse', 'true_false' => 'truefalse', 'boolean' => 'truefalse',
                 'shortanswer' => 'shortanswer', 'short_answer' => 'shortanswer', 'short' => 'shortanswer'][$type]
                 ?? 'multichoice';
-            $item = ['type' => $type, 'text' => $text, 'feedback' => trim(clean_param((string)($q['feedback'] ?? ''),
-                PARAM_TEXT)), 'name' => trim(clean_param((string)($q['name'] ?? ''), PARAM_TEXT))];
+            $item = ['type' => $type, 'text' => $text, 'feedback' => trim(clean_param(
+                (string)($q['feedback'] ?? ''),
+                PARAM_TEXT
+            )), 'name' => trim(clean_param((string)($q['name'] ?? ''), PARAM_TEXT))];
             if ($text === '') {
                 throw new moodle_exception('invalidquestion', 'local_fredkicommander', '', $number);
             }
@@ -124,9 +126,14 @@ class add_quiz_questions extends base {
                         continue;
                     }
                     $correct = $answer['correct'] ?? false;
-                    $answers[] = ['text' => $answertext, 'correct' => $correct === true || in_array(strtolower((string)$correct),
-                        ['1', 'true', 'yes'], true), 'feedback' => trim(clean_param((string)($answer['feedback'] ?? ''),
-                        PARAM_TEXT))];
+                    $answers[] = ['text' => $answertext, 'correct' => $correct === true || in_array(
+                        strtolower((string)$correct),
+                        ['1', 'true', 'yes'],
+                        true
+                    ), 'feedback' => trim(clean_param(
+                        (string)($answer['feedback'] ?? ''),
+                        PARAM_TEXT
+                    ))];
                 }
                 $answers = array_slice($answers, 0, 10);
                 $numcorrect = count(array_filter($answers, fn($a) => $a['correct']));
