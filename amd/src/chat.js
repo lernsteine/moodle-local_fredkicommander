@@ -503,19 +503,25 @@ export const init = async(config) => {
             queue.push(Math.min(BATCH, rest));
         }
         let failures = 0;
-        const worker = async() => {
-            while (queue.length && !entry.stop && failures < 2) {
+        let parallel = entry.parallel || PARALLEL;
+        const worker = async(number) => {
+            while (queue.length && !entry.stop && failures < 3 && number < parallel) {
                 const count = queue.shift();
                 const batch = entry.batch++;
                 try {
                     const ok = await writeBatch(entry, count, batch, batches);
+                    failures = ok ? 0 : failures + 1;
                     if (!ok) {
-                        failures++;
                         queue.push(count);
                     }
                 } catch (error) {
+                    // Usually a timeout: try this batch again, from now on one batch at a time.
                     entry.error = plainText(error && (error.message || error.error)) || S.agenttimeout;
-                    failures = 2;
+                    failures++;
+                    parallel = 1;
+                    entry.parallel = 1;
+                    // Smaller batches answer faster.
+                    queue.unshift(...(count > 1 ? [Math.ceil(count / 2), Math.floor(count / 2)] : [count]));
                 }
                 if (failures < 2 && entry.done > 0) {
                     entry.error = '';
@@ -526,8 +532,8 @@ export const init = async(config) => {
             }
         };
         const workers = [];
-        for (let i = 0; i < PARALLEL; i++) {
-            workers.push(worker());
+        for (let i = 0; i < parallel; i++) {
+            workers.push(worker(i));
         }
         await Promise.all(workers);
         entry.done = Math.min(entry.done, entry.total);

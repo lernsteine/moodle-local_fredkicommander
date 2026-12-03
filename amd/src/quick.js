@@ -73,6 +73,26 @@ export const init = () => {
         setOpen(!panel.classList.contains('open'));
     });
     closebutton.addEventListener('click', () => setOpen(false));
+
+    // The history button in the panel header opens the history inside the chat.
+    const historybutton = panel.querySelector('.fka-panel-history');
+    const toggleHistory = (frame) => {
+        const target = frame.contentDocument && frame.contentDocument.querySelector('[data-action="togglehistory"]');
+        if (target) {
+            target.click();
+        }
+    };
+    if (historybutton) {
+        historybutton.addEventListener('click', () => {
+            const frame = activeFrame();
+            if (!frame.getAttribute('src')) {
+                frame.addEventListener('load', () => setTimeout(() => toggleHistory(frame), 300), {once: true});
+                load(frame);
+                return;
+            }
+            toggleHistory(frame);
+        });
+    }
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && panel.classList.contains('open')) {
             setOpen(false);

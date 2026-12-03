@@ -1043,3 +1043,27 @@
         animation: none;
     }
 }
+
+/* History button at the top left (panel header and full page). */
+.local-fredkicommander-panel .fka-panel-history,
+.local-fredkicommander .fka-headerbutton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    margin-right: 0.35rem;
+    border: 0;
+    border-radius: 0.5rem;
+    background: transparent;
+    color: #5f6b7a;
+}
+
+.local-fredkicommander-panel .fka-panel-history:hover,
+.local-fredkicommander-panel .fka-panel-history:focus,
+.local-fredkicommander .fka-headerbutton:hover,
+.local-fredkicommander .fka-headerbutton:focus,
+.local-fredkicommander .fka-headerbutton[aria-expanded="true"] {
+    background: #f1f3f6;
+    color: #0f6cbf;
+}

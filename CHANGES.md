@@ -1,5 +1,11 @@
 # Changes
 
+## 1.6.3 (2026-12-03)
+
+- Quiz questions: a batch that takes too long is tried again in smaller parts, one batch at a time, instead of
+  stopping.
+- History button at the top left of the chat (panel and full page).
+
 ## 1.6.2 (2026-12-03)
 
 - Quiz questions in many more formats are understood (other key names, correct answer as text, letter or number,
