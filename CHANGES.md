@@ -1,5 +1,10 @@
 # Changes
 
+## 1.8.1 (2026-12-03)
+
+- Contents from documents start at once as a separate PHP process on the server instead of waiting for the cron
+  (setting "Start contents at once", needs the path to PHP in the system paths). The cron remains the fallback.
+
 ## 1.8.0 (2026-12-03)
 
 - New content tools: add_glossary_entries, add_book_chapters and add_forum_discussion. Glossary entries and book

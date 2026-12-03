@@ -108,6 +108,13 @@ if ($hassiteconfig) {
     ));
 
     $settings->add(new admin_setting_configcheckbox(
+        'local_fredkicommander/startnow',
+        get_string('startnow', 'local_fredkicommander'),
+        get_string('startnow_desc', 'local_fredkicommander'),
+        1
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
         'local_fredkicommander/nothink',
         get_string('nothink', 'local_fredkicommander'),
         get_string('nothink_desc', 'local_fredkicommander'),

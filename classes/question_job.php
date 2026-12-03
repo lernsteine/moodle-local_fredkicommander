@@ -79,8 +79,34 @@ class question_job {
         $task = new task\write_questions();
         $task->set_custom_data(['jobid' => (int)$job->id]);
         $task->set_userid($USER->id);
-        \core\task\manager::queue_adhoc_task($task);
+        $taskid = \core\task\manager::queue_adhoc_task($task);
+        if ($taskid && get_config('local_fredkicommander', 'startnow') !== '0') {
+            self::spawn((int)$taskid);
+        }
         return $job;
+    }
+
+    /**
+     * Starts the background task at once as a separate PHP process on the server, without waiting for the cron.
+     * It does not depend on the browser or the time limit of the web server. If PHP cannot be started this way
+     * (no path to PHP in the system paths, or exec() switched off), the cron takes over as usual.
+     *
+     * @param int $taskid id of the ad-hoc task
+     * @return bool whether the process was started
+     */
+    public static function spawn(int $taskid): bool {
+        global $CFG;
+        $php = trim((string)($CFG->pathtophp ?? ''));
+        if (PHPUNIT_TEST || $php === '' || !is_executable($php) || !function_exists('exec') || DIRECTORY_SEPARATOR !== '/') {
+            return false;
+        }
+        $script = $CFG->dirroot . '/' . $CFG->admin . '/cli/adhoc_task.php';
+        $command = escapeshellarg($php) . ' ' . escapeshellarg($script) . ' ' . escapeshellarg('--id=' . $taskid) .
+            ' --force > /dev/null 2>&1 &';
+        $output = [];
+        $status = 1;
+        @exec($command, $output, $status);
+        return $status === 0;
     }
 
     /**
