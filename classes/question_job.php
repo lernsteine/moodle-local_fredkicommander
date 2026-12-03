@@ -233,6 +233,10 @@ class question_job {
             $raw = $agent->complete($again);
             $items = content_writer::parse($kind, $raw);
         }
+        if (trim(strip_tags(preg_replace('~<think>.*?</think>~s', '', $raw))) === '') {
+            // The AI model answered with nothing at all: almost always a problem of the AI server.
+            return ['added' => 0, 'logid' => 0, 'error' => get_string('contentempty', 'local_fredkicommander')];
+        }
         $hint = ' – ' . shorten_text(trim(strip_tags($raw)), 300);
         if (!$items) {
             return ['added' => 0, 'logid' => 0, 'error' => get_string('questionsunreadable', 'local_fredkicommander') . $hint];

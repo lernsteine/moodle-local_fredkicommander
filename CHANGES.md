@@ -1,5 +1,9 @@
 # Changes
 
+## 1.8.2 (2026-12-03)
+
+- A clear message when the AI model sends an empty answer.
+
 ## 1.8.1 (2026-12-03)
 
 - Contents from documents start at once as a separate PHP process on the server instead of waiting for the cron
