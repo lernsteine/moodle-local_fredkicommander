@@ -146,7 +146,7 @@ class add_quiz_questions extends base {
         if (!is_array($raw)) {
             return null;
         }
-        // Answers as a list or as {"A": "...", "B": "..."}.
+        // Answers as a list or as an object with letters as keys.
         $answers = [];
         $labels = [];
         foreach ($raw as $label => $answer) {
