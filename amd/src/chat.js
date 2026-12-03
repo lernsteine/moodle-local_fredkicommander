@@ -512,7 +512,7 @@ export const init = async(config) => {
         save();
     };
 
-    const uploadDocument = (file) => {
+    const uploadDocument = async(file) => {
         if (!file || busy || uploading) {
             return;
         }
@@ -526,30 +526,28 @@ export const init = async(config) => {
         body.append('file', file);
         body.append('contextid', config.contextid);
         body.append('sesskey', Config.sesskey);
-        window.fetch(Config.wwwroot + '/local/fredkicommander/upload.php', {method: 'POST', body, credentials: 'same-origin'})
-            .then((response) => response.json())
-            .then((response) => {
-                if (response.error || typeof response.text !== 'string') {
-                    throw new Error(response.error || S.documentupload);
-                }
-                doc = {name: response.name, text: response.text, shortened: !!response.shortened, announced: false};
-                showDocument();
-                save();
-                input.focus();
-                return response;
-            })
-            .catch((error) => {
-                doc = null;
-                attachment.hidden = false;
-                attachment.classList.add('fka-error-state');
-                attachmentname.textContent = file.name;
-                attachmentinfo.textContent = (error && error.message) || S.documentupload;
-            })
-            .finally(() => {
-                uploading = false;
-                fileinput.value = '';
-                autosize();
-            });
+        try {
+            const response = await window.fetch(Config.wwwroot + '/local/fredkicommander/upload.php',
+                {method: 'POST', body, credentials: 'same-origin'});
+            const result = await response.json();
+            if (result.error || typeof result.text !== 'string') {
+                throw new Error(result.error || S.documentupload);
+            }
+            doc = {name: result.name, text: result.text, shortened: !!result.shortened, announced: false};
+            showDocument();
+            save();
+            input.focus();
+        } catch (error) {
+            doc = null;
+            attachment.hidden = false;
+            attachment.classList.add('fka-error-state');
+            attachmentname.textContent = file.name;
+            attachmentinfo.textContent = (error && error.message) || S.documentupload;
+        } finally {
+            uploading = false;
+            fileinput.value = '';
+            autosize();
+        }
     };
 
     attachbutton.addEventListener('click', () => fileinput.click());
