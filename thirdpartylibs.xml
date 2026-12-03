@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>lib/pdfparser</location>
+    <name>PdfParser</name>
+    <description>Reads the text of PDF documents.</description>
+    <version>2.14.0</version>
+    <license>LGPL</license>
+    <licenseversion>3.0</licenseversion>
+    <repository>https://github.com/smalot/pdfparser</repository>
+    <copyrights>
+      <copyright>Sebastien MALOT</copyright>
+    </copyrights>
+  </library>
+</libraries>

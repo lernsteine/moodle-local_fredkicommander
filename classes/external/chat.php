@@ -43,6 +43,8 @@ class chat extends external_api {
             'contextid' => new external_value(PARAM_INT, 'chat context'),
             'message' => new external_value(PARAM_RAW, 'instruction'),
             'history' => new external_value(PARAM_RAW, 'JSON list of earlier messages', VALUE_DEFAULT, '[]'),
+            'document' => new external_value(PARAM_RAW, 'text of an attached document', VALUE_DEFAULT, ''),
+            'documentname' => new external_value(PARAM_FILE, 'name of the attached document', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -52,13 +54,24 @@ class chat extends external_api {
      * @param int $contextid
      * @param string $message
      * @param string $history
+     * @param string $document
+     * @param string $documentname
      * @return array
      */
-    public static function execute(int $contextid, string $message, string $history = '[]'): array {
-        $params = self::validate_parameters(
-            self::execute_parameters(),
-            ['contextid' => $contextid, 'message' => $message, 'history' => $history]
-        );
+    public static function execute(
+        int $contextid,
+        string $message,
+        string $history = '[]',
+        string $document = '',
+        string $documentname = ''
+    ): array {
+        $params = self::validate_parameters(self::execute_parameters(), [
+            'contextid' => $contextid,
+            'message' => $message,
+            'history' => $history,
+            'document' => $document,
+            'documentname' => $documentname,
+        ]);
         $context = \context::instance_by_id($params['contextid']);
         self::validate_context($context);
         $context = chat_context::get($params['contextid']);
@@ -71,7 +84,8 @@ class chat extends external_api {
         $history = is_array($history) ? $history : [];
 
         try {
-            $answer = (new agent($context))->ask($message, $history);
+            $document = clean_param($params['document'], PARAM_NOTAGS);
+            $answer = (new agent($context))->ask($message, $history, $document, $params['documentname']);
         } catch (\moodle_exception $e) {
             if (!in_array($e->errorcode, ['agenterror', 'agenthtml', 'agentservererror', 'notconfigured'], true)) {
                 throw $e;

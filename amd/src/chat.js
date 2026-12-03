@@ -22,13 +22,14 @@
  */
 
 import Ajax from "core/ajax";
+import Config from "core/config";
 import Notification from "core/notification";
 import {getStrings} from "core/str";
 
 const KEYS = [
     'agenttimeout', 'errordetails', 'scopeswitched', 'rawanswer', 'thinking', 'planheading', 'execute', 'discard', 'undo',
     'discarded', 'lookedup', 'executing', 'stepfailed', 'planblocked', 'you', 'fredki', 'executed', 'stopped',
-    'deleteconversation', 'conversationtoolarge',
+    'deleteconversation', 'conversationtoolarge', 'attaching', 'attached', 'documentshortened', 'documentupload',
 ];
 const S = {};
 
@@ -92,12 +93,20 @@ export const init = async(config) => {
     const historyempty = root.querySelector('[data-region="historyempty"]');
     const historybutton = root.querySelector('[data-action="togglehistory"]');
     const embedded = root.classList.contains('fka-embedded');
+    const fileinput = root.querySelector('[data-region="file"]');
+    const attachbutton = root.querySelector('[data-action="attach"]');
+    const attachment = root.querySelector('[data-region="attachment"]');
+    const attachmentname = root.querySelector('[data-region="attachmentname"]');
+    const attachmentinfo = root.querySelector('[data-region="attachmentinfo"]');
 
     let history = [];
     let entries = [];
     let conversationid = 0;
     let busy = false;
     let savetimer = null;
+    let uploading = false;
+    // Attached document: {name, text, shortened, announced}.
+    let doc = null;
 
     // The open conversation and the text being typed are remembered in the browser, so they survive opening the
     // chat in full size or reloading the page. The conversation itself is stored on the server.
@@ -159,7 +168,8 @@ export const init = async(config) => {
         if (!entries.length) {
             return Promise.resolve();
         }
-        const data = JSON.stringify({entries, history, contextid: config.contextid});
+        const data = JSON.stringify({entries, history, contextid: config.contextid,
+            document: doc ? {name: doc.name, text: doc.text, shortened: doc.shortened, announced: doc.announced} : null});
         return call('local_fredkicommander_history', {action: 'save', contextid: homecontextid, id: conversationid, data})
             .then((response) => {
                 conversationid = response.id;
@@ -342,6 +352,11 @@ export const init = async(config) => {
                 return drawDetails(entry.summary, entry.text);
             case 'divider':
                 return el('div', 'fka-divider', entry.text);
+            case 'file': {
+                const row = el('div', 'fka-row fka-row-user');
+                row.appendChild(el('span', 'fka-file-entry', S.attached + ': ' + entry.name));
+                return row;
+            }
             case 'results':
                 return drawResults(entry);
             case 'plan':
@@ -391,7 +406,8 @@ export const init = async(config) => {
     const autosize = () => {
         input.style.height = 'auto';
         input.style.height = Math.min(input.scrollHeight, 160) + 'px';
-        sendbutton.disabled = busy || !input.value.trim();
+        sendbutton.disabled = busy || uploading || !input.value.trim();
+        attachbutton.disabled = busy || uploading;
     };
 
     const setBusy = (value) => {
@@ -426,12 +442,21 @@ export const init = async(config) => {
         if (busy || !text.trim()) {
             return;
         }
+        if (doc && !doc.announced) {
+            add({t: 'file', name: doc.name});
+            doc.announced = true;
+        }
         add({t: 'user', text});
         const thinking = addTyping();
         setBusy(true);
         const previous = JSON.stringify(history);
         remember('user', text);
-        call('local_fredkicommander_chat', {contextid: config.contextid, message: text, history: previous})
+        const args = {contextid: config.contextid, message: text, history: previous};
+        if (doc) {
+            args.document = doc.text;
+            args.documentname = doc.name;
+        }
+        call('local_fredkicommander_chat', args)
             .then((response) => {
                 thinking.remove();
                 if (response.reads.length) {
@@ -465,6 +490,89 @@ export const init = async(config) => {
                 input.focus();
             });
     };
+
+    // Attached document --------------------------------------------------------------------------------------------
+
+    const showDocument = () => {
+        attachment.classList.remove('fka-error-state');
+        if (!doc) {
+            attachment.hidden = true;
+            return;
+        }
+        attachment.hidden = false;
+        attachmentname.textContent = doc.name;
+        const chars = Number(doc.text.length).toLocaleString();
+        attachmentinfo.textContent = doc.shortened ? S.documentshortened.replace('{$a}', chars) : '';
+    };
+
+    const removeDocument = () => {
+        doc = null;
+        fileinput.value = '';
+        showDocument();
+        save();
+    };
+
+    const uploadDocument = (file) => {
+        if (!file || busy || uploading) {
+            return;
+        }
+        uploading = true;
+        autosize();
+        attachment.hidden = false;
+        attachment.classList.remove('fka-error-state');
+        attachmentname.textContent = file.name;
+        attachmentinfo.textContent = S.attaching;
+        const body = new FormData();
+        body.append('file', file);
+        body.append('contextid', config.contextid);
+        body.append('sesskey', Config.sesskey);
+        window.fetch(Config.wwwroot + '/local/fredkicommander/upload.php', {method: 'POST', body, credentials: 'same-origin'})
+            .then((response) => response.json())
+            .then((response) => {
+                if (response.error || typeof response.text !== 'string') {
+                    throw new Error(response.error || S.documentupload);
+                }
+                doc = {name: response.name, text: response.text, shortened: !!response.shortened, announced: false};
+                showDocument();
+                save();
+                input.focus();
+                return response;
+            })
+            .catch((error) => {
+                doc = null;
+                attachment.hidden = false;
+                attachment.classList.add('fka-error-state');
+                attachmentname.textContent = file.name;
+                attachmentinfo.textContent = (error && error.message) || S.documentupload;
+            })
+            .finally(() => {
+                uploading = false;
+                fileinput.value = '';
+                autosize();
+            });
+    };
+
+    attachbutton.addEventListener('click', () => fileinput.click());
+    fileinput.addEventListener('change', () => uploadDocument(fileinput.files[0]));
+    root.querySelector('[data-action="removedocument"]').addEventListener('click', removeDocument);
+    shell.addEventListener('dragover', (e) => {
+        if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+            e.preventDefault();
+            shell.classList.add('fka-dragover');
+        }
+    });
+    shell.addEventListener('dragleave', (e) => {
+        if (!shell.contains(e.relatedTarget)) {
+            shell.classList.remove('fka-dragover');
+        }
+    });
+    shell.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            e.preventDefault();
+            shell.classList.remove('fka-dragover');
+            uploadDocument(e.dataTransfer.files[0]);
+        }
+    });
 
     // Scope switch (course / website) ----------------------------------------------------------------------------
 
@@ -506,6 +614,8 @@ export const init = async(config) => {
         conversationid = 0;
         entries = [];
         history = [];
+        doc = null;
+        showDocument();
         clearMessages();
         input.value = '';
         autosize();
@@ -525,6 +635,8 @@ export const init = async(config) => {
                 conversationid = response.id;
                 entries = Array.isArray(data.entries) ? data.entries : [];
                 history = Array.isArray(data.history) ? data.history : [];
+                doc = data.document && typeof data.document.text === 'string' ? data.document : null;
+                showDocument();
                 clearMessages();
                 if (entries.length) {
                     hideEmpty();

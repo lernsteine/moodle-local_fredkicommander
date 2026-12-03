@@ -35,6 +35,9 @@ use moodle_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 abstract class base {
+    /** Parameter type for a JSON list or object (e.g. quiz questions). */
+    const PARAM_JSON = 'fka_json';
+
     /** Tool is offered in the site chat. */
     const SCOPE_SYSTEM = 'system';
     /** Tool is offered in the course chat. */
@@ -170,6 +173,16 @@ abstract class base {
                 continue;
             }
             $value = $args[$name];
+            if ($type === self::PARAM_JSON) {
+                if (is_string($value)) {
+                    $value = json_decode($value, true);
+                }
+                if (!is_array($value)) {
+                    throw new moodle_exception('invalidarg', 'local_fredkicommander', '', $name);
+                }
+                $clean[$name] = json_decode(json_encode($value), true);
+                continue;
+            }
             if (is_array($value) || is_object($value)) {
                 throw new moodle_exception('invalidarg', 'local_fredkicommander', '', $name);
             }
@@ -218,6 +231,8 @@ abstract class base {
                 return 'boolean';
             case PARAM_URL:
                 return 'url';
+            case self::PARAM_JSON:
+                return 'JSON list';
             case PARAM_RAW:
             case PARAM_CLEANHTML:
                 return 'text/html';

@@ -88,6 +88,13 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    $settings->add(new admin_setting_configexecutable(
+        'local_fredkicommander/pathtopdftotext',
+        get_string('pathtopdftotext', 'local_fredkicommander'),
+        get_string('pathtopdftotext_desc', 'local_fredkicommander'),
+        ''
+    ));
+
     $settings->add(new admin_setting_configtext(
         'local_fredkicommander/maxrounds',
         get_string('maxrounds', 'local_fredkicommander'),

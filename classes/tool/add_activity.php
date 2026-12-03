@@ -47,7 +47,7 @@ class add_activity extends base {
     public function params(): array {
         return [
             'courseid' => [PARAM_INT, true, 'course id'],
-            'section' => [PARAM_INT, true, 'section number'],
+            'section' => [PARAM_INT, false, 'section number (default 1)'],
             'type' => [PARAM_PLUGIN, true, 'module name, e.g. forum, glossary, quiz, wiki'],
             'name' => [PARAM_TEXT, false, 'name; default = name of the activity type'],
             'content' => [PARAM_CLEANHTML, false, 'HTML content (label, page) or description (url)'],
@@ -116,12 +116,28 @@ class add_activity extends base {
     }
 
     /**
+     * Fills in the section if the user did not name one: section 1, or the general section if there is none.
+     *
+     * @param array $args
+     * @return array
+     */
+    protected function defaults(array $args): array {
+        global $DB;
+        if (!isset($args['section'])) {
+            $courseid = (int)($args['courseid'] ?? 0);
+            $args['section'] = $DB->record_exists('course_sections', ['course' => $courseid, 'section' => 1]) ? 1 : 0;
+        }
+        return $args;
+    }
+
+    /**
      * Readable description of what the call will do.
      *
      * @param array $args
      * @return string
      */
     public function preview(array $args): string {
+        $args = $this->defaults($args);
         $course = $this->check($args);
         return get_string('tool_add_activity', 'local_fredkicommander', (object)[
             'type' => get_string('modulename', 'mod_' . $args['type']),
@@ -138,6 +154,7 @@ class add_activity extends base {
      * @return array
      */
     public function run(array $args): array {
+        $args = $this->defaults($args);
         global $CFG;
         require_once($CFG->dirroot . '/course/modlib.php');
         require_once($CFG->libdir . '/resourcelib.php');

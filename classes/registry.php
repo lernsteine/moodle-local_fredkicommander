@@ -62,6 +62,7 @@ class registry {
         tool\rename_activity::class,
         tool\get_activity_settings::class,
         tool\update_activity_setting::class,
+        tool\add_quiz_questions::class,
         tool\create_event::class,
     ];
 

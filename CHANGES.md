@@ -1,5 +1,15 @@
 # Changes
 
+## 1.5.0 (2026-12-03)
+
+- Attach a document (PDF, Word, LibreOffice, PowerPoint, text) to the chat with the paper clip or by drag and drop.
+  FredKI® can use its content, e.g. "Create a test from this document".
+- New tool add_quiz_questions: multiple choice (one or several correct answers), true/false and short answer
+  questions are written into the question bank of a quiz and added to it. Can be undone.
+- PDF text is read with the bundled PdfParser library (LGPL-3.0); optionally with pdftotext.
+- New activities no longer need a section: section 1 is used by default.
+- "New chat" sits next to "History".
+
 ## 1.4.2 (2026-12-02)
 
 - "Chat in courses" is switched on once during the upgrade (it is already on by default for new installations).

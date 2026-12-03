@@ -332,7 +332,6 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    margin-right: auto;
     border: 0;
     background: transparent;
     font-size: 0.8rem;
@@ -344,11 +343,6 @@
 .local-fredkicommander .fka-historybutton:focus,
 .local-fredkicommander .fka-historybutton[aria-expanded="true"] {
     color: var(--fka-primary);
-}
-
-.local-fredkicommander .fka-historybutton + .fka-newchat {
-    margin-right: auto;
-    margin-left: -0.25rem;
 }
 
 .local-fredkicommander .fka-newchat {
@@ -405,7 +399,7 @@
     align-items: flex-end;
     gap: 0.5rem;
     margin: 0.85rem 1.25rem 1.1rem;
-    padding: 0.4rem 0.4rem 0.4rem 1rem;
+    padding: 0.4rem 0.4rem 0.4rem 0.35rem;
     border: 1px solid #d5d9e0;
     border-radius: 1.5rem;
     background: #fff;
@@ -816,4 +810,94 @@
     .local-fredkicommander .fka-history {
         animation: none;
     }
+}
+
+/* Attached document. */
+.local-fredkicommander .fka-attach {
+    flex: 0 0 auto;
+    width: 2.3rem;
+    height: 2.3rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-attach:hover,
+.local-fredkicommander .fka-attach:focus {
+    background: #f1f3f6;
+    color: var(--fka-primary);
+}
+
+.local-fredkicommander .fka-attach:disabled {
+    opacity: 0.5;
+}
+
+.local-fredkicommander .fka-attachment {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.6rem 1.25rem -0.35rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.7rem;
+    border: 1px solid var(--fka-border);
+    border-radius: 0.75rem;
+    background: #fff;
+    font-size: 0.82rem;
+}
+
+.local-fredkicommander .fka-attachment[hidden] {
+    display: none;
+}
+
+.local-fredkicommander.fka-embedded .fka-attachment {
+    margin: 0.5rem 0.75rem -0.25rem;
+}
+
+.local-fredkicommander .fka-attachment-icon {
+    color: var(--fka-primary);
+    display: inline-flex;
+}
+
+.local-fredkicommander .fka-attachment-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-weight: 600;
+}
+
+.local-fredkicommander .fka-attachment-info {
+    flex: 1;
+    color: var(--fka-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.local-fredkicommander .fka-attachment-remove {
+    border: 0;
+    background: transparent;
+    font-size: 1.1rem;
+    line-height: 1;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-attachment.fka-error-state {
+    border-color: #f3b8b2;
+    color: #b42318;
+}
+
+.local-fredkicommander .fka-file-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 0.6rem;
+    background: #eef4fb;
+    font-size: 0.78rem;
+    color: var(--fka-muted);
+}
+
+.local-fredkicommander .fka-shell.fka-dragover .fka-composer {
+    border-color: var(--fka-primary);
+    box-shadow: 0 0 0 3px rgba(15, 108, 191, 0.25);
 }

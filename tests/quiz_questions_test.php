@@ -1,0 +1,99 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_fredkicommander;
+
+/**
+ * Tests of documents and quiz questions.
+ *
+ * @package    local_fredkicommander
+ * @category   test
+ * @copyright  2026 LERNSTEINE® Ralf Hagemeister
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_fredkicommander\document
+ * @covers     \local_fredkicommander\tool\add_quiz_questions
+ */
+final class quiz_questions_test extends \advanced_testcase {
+    /**
+     * Text of Word and PDF documents.
+     */
+    public function test_document(): void {
+        $this->resetAfterTest();
+        foreach (['sample.docx', 'sample.pdf'] as $file) {
+            $text = document::extract(__DIR__ . '/fixtures/' . $file, $file);
+            $this->assertStringContainsString('MBSR-Programm', $text, $file);
+            $this->assertStringContainsString('Körperwahrnehmung', $text, $file);
+        }
+        try {
+            document::extract(__DIR__ . '/fixtures/sample.docx', 'virus.exe');
+            $this->fail('Unknown file types must be refused');
+        } catch (\moodle_exception $e) {
+            $this->assertEquals('documenttype', $e->errorcode);
+        }
+        [$short, $shortened] = document::limit(str_repeat('Wort ', 5000));
+        $this->assertTrue($shortened);
+        $this->assertEquals(document::MAXCHARS, \core_text::strlen($short));
+    }
+
+    /**
+     * A new quiz with questions in one plan, and undo.
+     */
+    public function test_quiz_with_questions(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course(['numsections' => 2]);
+        $chat = \context_course::instance($course->id);
+        $questions = [
+            ['type' => 'multichoice', 'text' => 'Wie lange dauert das MBSR-Programm?', 'feedback' => 'Acht Wochen.',
+                'answers' => [['text' => 'Acht Wochen', 'correct' => true], ['text' => 'Zwei Wochen', 'correct' => false],
+                    ['text' => 'Ein Jahr', 'correct' => false], ['text' => 'Drei Tage', 'correct' => false]]],
+            ['type' => 'multichoice', 'text' => 'Welche Aussagen stimmen?', 'answers' => [
+                ['text' => 'A', 'correct' => true], ['text' => 'B', 'correct' => true], ['text' => 'C', 'correct' => false]]],
+            ['type' => 'truefalse', 'text' => 'Der Body-Scan dauert etwa 20 Minuten.', 'correct' => true],
+            ['type' => 'shortanswer', 'text' => 'Wer entwickelte MBSR?', 'answers' => ['Jon Kabat-Zinn', 'Kabat-Zinn']],
+        ];
+        $results = plan::execute($chat, [
+            ['tool' => 'add_activity', 'args' => ['courseid' => $course->id, 'type' => 'quiz', 'section' => 1,
+                'name' => 'Achtsamkeit']],
+            ['tool' => 'add_quiz_questions', 'args' => ['cmid' => '$1.cmid', 'questions' => json_encode($questions)]],
+        ]);
+        $this->assertTrue($results[0]['ok'], $results[0]['error']);
+        $this->assertTrue($results[1]['ok'], $results[1]['error']);
+        $quiz = $DB->get_record('quiz', ['course' => $course->id], '*', MUST_EXIST);
+        $this->assertEquals(4, $DB->count_records('quiz_slots', ['quizid' => $quiz->id]));
+        $this->assertEquals(4, (int)$quiz->sumgrades);
+        $this->assertEquals(1, $DB->count_records('question', ['qtype' => 'truefalse']));
+        $this->assertEquals(1, $DB->count_records('question', ['qtype' => 'shortanswer']));
+        $this->assertEquals(2, $DB->count_records('qtype_multichoice_options', []));
+        $this->assertEquals(1, $DB->count_records('qtype_multichoice_options', ['single' => 0]));
+
+        // Undo removes the questions again.
+        logger::revert($results[1]['logid']);
+        $this->assertEquals(0, $DB->count_records('quiz_slots', ['quizid' => $quiz->id]));
+        $this->assertEquals(0, $DB->count_records('question', ['qtype' => 'truefalse']));
+
+        // Incomplete questions are refused.
+        $tool = registry::get($chat, 'add_quiz_questions');
+        $cmid = get_coursemodule_from_instance('quiz', $quiz->id)->id;
+        try {
+            $tool->preview($tool->clean_args(['cmid' => $cmid, 'questions' => [['text' => 'Ohne Antworten']]]));
+            $this->fail('Incomplete questions must be refused');
+        } catch (\moodle_exception $e) {
+            $this->assertEquals('invalidquestion', $e->errorcode);
+        }
+    }
+}
