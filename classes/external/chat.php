@@ -24,6 +24,7 @@ use core_external\external_value;
 use local_fredkicommander\agent;
 use local_fredkicommander\chat_context;
 use local_fredkicommander\plan;
+use local_fredkicommander\pseudonyms;
 
 /**
  * Sends an instruction to FredKI.
@@ -118,6 +119,7 @@ class chat extends external_api {
             'executed' => $executed,
             'results' => $results,
             'debug' => $debug,
+            'names' => pseudonyms::names(),
         ];
     }
 
@@ -154,6 +156,10 @@ class chat extends external_api {
                 'quiz' => new external_value(PARAM_TEXT, 'name of the activity', VALUE_DEFAULT, ''),
                 'kind' => new external_value(PARAM_ALPHA, 'kind of contents to write', VALUE_DEFAULT, ''),
             ])),
+            'names' => new external_multiple_structure(new external_single_structure([
+                'id' => new external_value(PARAM_INT, 'user id'),
+                'name' => new external_value(PARAM_TEXT, 'full name'),
+            ]), 'real names for the pseudonyms [[user:ID]] in the reply (never sent to FredKI)', VALUE_DEFAULT, []),
         ]);
     }
 }

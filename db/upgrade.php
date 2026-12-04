@@ -116,5 +116,11 @@ function xmldb_local_fredkicommander_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121101, 'local', 'fredkicommander');
     }
 
+    if ($oldversion < 2026121200) {
+        // Contents are no longer started as a separate PHP process (the open chat and the cron write them).
+        unset_config('startnow', 'local_fredkicommander');
+        upgrade_plugin_savepoint(true, 2026121200, 'local', 'fredkicommander');
+    }
+
     return true;
 }

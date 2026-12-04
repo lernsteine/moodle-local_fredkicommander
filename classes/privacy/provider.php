@@ -65,6 +65,7 @@ class provider implements
             'message' => 'privacy:metadata:fredki:message',
             'history' => 'privacy:metadata:fredki:history',
             'moodledata' => 'privacy:metadata:fredki:moodledata',
+            'document' => 'privacy:metadata:fredki:document',
         ], 'privacy:metadata:fredki');
         return $collection;
     }

@@ -26,6 +26,7 @@ namespace local_fredkicommander;
  * @covers     \local_fredkicommander\report_data
  * @covers     \local_fredkicommander\tool\course_report
  * @covers     \local_fredkicommander\tool\site_report
+ * @covers     \local_fredkicommander\pseudonyms
  */
 final class reports_test extends \advanced_testcase {
     /**
@@ -62,6 +63,7 @@ final class reports_test extends \advanced_testcase {
     public function test_reports(): void {
         global $DB;
         $this->resetAfterTest();
+        pseudonyms::reset();
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         $gen = $this->getDataGenerator();
         $course = $gen->create_course(['enablecompletion' => 1]);
@@ -94,7 +96,9 @@ final class reports_test extends \advanced_testcase {
         $users = $tool->run(['courseid' => $course->id, 'report' => 'users'])['result'];
         $this->assertEquals(3, $users['participants']);
         $first = $users['users'][0];
-        $this->assertEquals('Anna A', $first['name']);
+        // FredKI® only sees a pseudonym; the real name goes to the browser.
+        $this->assertEquals('[[user:' . $anna->id . ']]', $first['name']);
+        $this->assertContains(['id' => (int)$anna->id, 'name' => 'Anna A'], pseudonyms::names());
         $this->assertEquals(25, $first['minutes']);
         $this->assertEquals('25 min', $first['timespent']);
         $this->assertEquals(2, $first['sessions']);
@@ -124,6 +128,12 @@ final class reports_test extends \advanced_testcase {
         $grades = $tool->run(['courseid' => $course->id, 'report' => 'grades'])['result'];
         $this->assertEquals(3, $grades['participants']);
         $this->assertArrayHasKey('gradeitems', $grades);
+
+        // Without pseudonyms FredKI® sees the names.
+        set_config('pseudonymise', 0, 'local_fredkicommander');
+        $plain = $tool->run(['courseid' => $course->id, 'report' => 'users', 'userid' => $anna->id])['result'];
+        $this->assertEquals('Anna A', $plain['users'][0]['name']);
+        set_config('pseudonymise', 1, 'local_fredkicommander');
 
         // A period that ends before the log entries: no time.
         $old = $tool->run(['courseid' => $course->id, 'report' => 'overview', 'days' => 1])['result'];

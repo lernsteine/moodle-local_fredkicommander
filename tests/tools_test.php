@@ -339,4 +339,33 @@ final class tools_test extends \advanced_testcase {
         $results = plan::execute($chat, [['tool' => 'set_setting', 'args' => ['name' => 'forcelogin', 'value' => '1']]]);
         $this->assertFalse($results[0]['ok']);
     }
+
+    /**
+     * A manager who may see the change log cannot undo a change of a site setting: only site administrators can.
+     */
+    public function test_revert_site_setting_needs_admin(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('forcelogin', 0);
+        $chat = \context_system::instance();
+        $results = plan::execute($chat, [['tool' => 'set_setting', 'args' => ['name' => 'forcelogin', 'value' => '1']]]);
+        $this->assertTrue($results[0]['ok'], $results[0]['error']);
+
+        $manager = $this->getDataGenerator()->create_user();
+        $roleid = $this->getDataGenerator()->create_role(['archetype' => 'manager']);
+        assign_capability('local/fredkicommander:viewlog', CAP_ALLOW, $roleid, $chat->id, true);
+        role_assign($roleid, $manager->id, $chat->id);
+        $this->setUser($manager);
+        try {
+            logger::revert($results[0]['logid']);
+            $this->fail('A manager must not undo a change of a site setting.');
+        } catch (\required_capability_exception $e) {
+            $this->assertEquals('1', get_config('core', 'forcelogin'));
+        }
+
+        // The site administrator can.
+        $this->setAdminUser();
+        logger::revert($results[0]['logid']);
+        $this->assertEquals('0', get_config('core', 'forcelogin'));
+    }
 }

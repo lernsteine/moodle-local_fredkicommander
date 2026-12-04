@@ -1,5 +1,19 @@
 # Changes
 
+## 2.0.0 (2026-12-04)
+
+- Privacy: names in reports reach FredKI® only as pseudonyms like [[user:123]]; the chat shows the real names
+  (new setting "Names in reports as pseudonyms", on by default). The AI server never sees them, also not in the
+  chat history sent with later instructions.
+- Security: undoing a change of a site setting or of a plugin needs moodle/site:config, also for managers who may see
+  the change log of all users.
+- Security: error messages are turned into plain text with DOMParser, so that no HTML of a message can run in the
+  chat.
+- Contents from a document are no longer started as a separate PHP process (exec); the open chat and the cron write
+  them. The setting "Start contents at once" is removed.
+- Privacy API: attached documents are listed as data sent to FredKI®.
+- Tested automatically with Moodle 4.5, 5.0, 5.1, 5.2 and 5.3 on PostgreSQL and MariaDB.
+
 ## 1.9.1 (2026-12-04)
 
 - Contents from a document no longer depend on the cron: while the chat is open, it writes one batch after the other

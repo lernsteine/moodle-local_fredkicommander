@@ -123,6 +123,8 @@ class set_setting extends base {
      * @param array $undo
      */
     public function revert(array $undo): void {
+        // Also when a manager undoes the change of someone else: only site administrators change site settings.
+        require_capability('moodle/site:config', \context_system::instance());
         $setting = $this->setting($undo);
         settings_helper::write($setting, $undo['value'] ?? '');
     }

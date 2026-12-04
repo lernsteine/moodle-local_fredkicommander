@@ -145,6 +145,8 @@ class toggle_plugin extends base {
      * @param array $undo
      */
     public function revert(array $undo): void {
+        // Also when a manager undoes the change of someone else: only site administrators change site settings.
+        require_capability('moodle/site:config', \context_system::instance());
         [$class, $name] = $this->info($undo['component']);
         $class::enable_plugin($name, (int)$undo['enabled']);
     }

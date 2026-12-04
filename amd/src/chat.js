@@ -76,6 +76,24 @@ const el = (tag, className, text) => {
 };
 
 /**
+ * Shows the real names for the pseudonyms [[user:ID]] of a report. Only the browser knows the names; FredKI® and the
+ * chat history sent to it keep the pseudonyms.
+ *
+ * @param {String} text
+ * @param {Array} names list of {id, name}
+ * @returns {String}
+ */
+const realNames = (text, names) => {
+    if (!names || !names.length) {
+        return text;
+    }
+    return String(text).replace(/\[\[user:(\d+)\]\]/g, (token, id) => {
+        const found = names.find((item) => String(item.id) === id);
+        return found ? found.name : token;
+    });
+};
+
+/**
  * Calls a web service function.
  *
  * @param {String} methodname
@@ -650,8 +668,9 @@ export const init = async(config) => {
     const draw = (entry, live) => {
         switch (entry.t) {
             case 'user':
-            case 'assistant':
                 return drawMessage(entry.t, entry.text);
+            case 'assistant':
+                return drawMessage(entry.t, realNames(entry.text, entry.names));
             case 'reads':
                 return drawReads(entry.items || []);
             case 'details':
@@ -727,9 +746,9 @@ export const init = async(config) => {
     };
 
     const plainText = (html) => {
-        const box = document.createElement('div');
-        box.innerHTML = String(html || '');
-        return (box.textContent || '').trim();
+        // DOMParser runs no scripts and loads no images, unlike innerHTML on an element of the page.
+        const parsed = new DOMParser().parseFromString(String(html || ''), 'text/html');
+        return (parsed.body.textContent || '').trim();
     };
 
     const showError = (error, retry) => {
@@ -777,7 +796,7 @@ export const init = async(config) => {
                     add({t: 'reads', items: response.reads});
                 }
                 if (response.reply) {
-                    add({t: 'assistant', text: response.reply});
+                    add({t: 'assistant', text: response.reply, names: response.names || []});
                 }
                 if (response.debug) {
                     add({t: 'details', summary: S.rawanswer, text: response.debug});

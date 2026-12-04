@@ -195,7 +195,7 @@ class report_data {
             $s = $sessions[$id] ?? ['seconds' => 0, 'sessions' => 0, 'actions' => 0, 'first' => 0, 'last' => 0];
             $rows[] = [
                 'userid' => (int)$id,
-                'name' => fullname($user),
+                'name' => pseudonyms::name($user),
                 'timespent' => $this->duration($s['seconds']),
                 'minutes' => intdiv($s['seconds'], 60),
                 'sessions' => $s['sessions'],
@@ -318,7 +318,7 @@ class report_data {
         $grades = $this->course_grades();
         $rows = [];
         foreach ($participants as $id => $user) {
-            $rows[] = ['userid' => (int)$id, 'name' => fullname($user), 'coursegrade' => $grades[$id] ?? ''];
+            $rows[] = ['userid' => (int)$id, 'name' => pseudonyms::name($user), 'coursegrade' => $grades[$id] ?? ''];
         }
         return [
             'participants' => count($participants),

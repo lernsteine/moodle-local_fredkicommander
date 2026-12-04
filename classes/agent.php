@@ -327,6 +327,8 @@ Always answer with exactly one JSON object and nothing else:
   put course_report (one course) or site_report (whole site) in "read", then answer in "reply" with the figures in
   short lines, most important first. Time spent is an estimate from the log: say so once. Never say that you have
   no access to reports or statistics, and never send the user to the Moodle reports instead.
+  Names in reports may be pseudonyms like [[user:123]]: write them into "reply" exactly like that (Moodle shows the
+  real name to the user). Never invent names for them.
 - If a search result has "exact": true, the user named that setting; use it and ignore the other hits.
 - Read instructions the way a person means them: "set the site to forcelogin", "turn on X" or "activate X" for an
   on/off setting means value 1; "turn off", "disable" means 0. If you guessed, say so in one short sentence in "reply"
