@@ -60,6 +60,22 @@ final class question_job_test extends \advanced_testcase {
         question_job::run($second['jobid']);
         $this->assertEquals('stopped', $DB->get_field('local_fredkicommander_job', 'status', ['id' => $second['jobid']]));
 
+        // The open chat writes the batches itself, one per call, without the cron.
+        $third = external\questions::execute('start', $chat->id, 0, $quiz->cmid, 3, '', 'Ein Text.');
+        $step = external\questions::execute('step', $chat->id, $third['jobid']);
+        $this->assertEquals('running', $step['status']);
+        $this->assertNotEmpty($step['error']);
+        $this->assertEquals(1, $DB->get_field('local_fredkicommander_job', 'failures', ['id' => $third['jobid']]));
+        external\questions::execute('step', $chat->id, $third['jobid']);
+        $step = external\questions::execute('step', $chat->id, $third['jobid']);
+        $this->assertEquals('failed', $step['status']);
+
+        // A running job stops at the next step.
+        $fourth = external\questions::execute('start', $chat->id, 0, $quiz->cmid, 3, '', 'Ein Text.');
+        external\questions::execute('step', $chat->id, $fourth['jobid']);
+        $this->assertEquals('stopping', external\questions::execute('stop', $chat->id, $fourth['jobid'])['status']);
+        $this->assertEquals('stopped', external\questions::execute('step', $chat->id, $fourth['jobid'])['status']);
+
         // Other users cannot see the job.
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->setUser($teacher);

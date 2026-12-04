@@ -17,8 +17,9 @@
 namespace local_fredkicommander;
 
 /**
- * Quiz questions written from a document in the background (Moodle ad-hoc task), so that no web server time limit
- * stops them. The chat shows the progress by asking for the status.
+ * Contents written from a document a few at a time, so that no web server time limit stops them. The open chat
+ * writes one batch after the other; the background task (cron, or started at once) does the same when the chat is
+ * closed.
  *
  * @package    local_fredkicommander
  * @copyright  2026 LERNSTEINE® Ralf Hagemeister
@@ -72,6 +73,8 @@ class question_job {
             'document' => $document,
             'logids' => '[]',
             'error' => '',
+            'batchno' => 0,
+            'failures' => 0,
             'timecreated' => $now,
             'timemodified' => $now,
         ];
@@ -139,58 +142,104 @@ class question_job {
     }
 
     /**
-     * Writes all questions of a job (called by the background task as the user who asked).
+     * Writes all contents of a job (called by the background task as the user who asked). While the chat is open it
+     * writes batches as well; a lock makes sure that only one of them works on a job at a time.
      *
      * @param int $jobid
      */
     public static function run(int $jobid): void {
         global $DB;
-        $DB->delete_records_select(
-            'local_fredkicommander_job',
-            'timemodified < :old AND status IN (:a, :b, :c)',
-            ['old' => time() - self::KEEP, 'a' => 'done', 'b' => 'stopped', 'c' => 'failed']
-        );
-        $job = $DB->get_record('local_fredkicommander_job', ['id' => $jobid]);
-        if (!$job || !in_array($job->status, ['queued', 'running'], true)) {
+        while (true) {
+            $status = $DB->get_field('local_fredkicommander_job', 'status', ['id' => $jobid]);
+            if (!in_array($status, ['queued', 'running', 'stopping'], true)) {
+                return;
+            }
+            if (!self::step($jobid, self::TIMEOUT)) {
+                sleep(5); // The chat is writing a batch right now.
+            }
+        }
+    }
+
+    /**
+     * Writes one batch of a job. Called by the open chat (every few seconds) and by the background task.
+     *
+     * @param int $jobid
+     * @param int $timeout seconds the AI model may take
+     * @return bool false if someone else is working on the job right now
+     */
+    public static function step(int $jobid, int $timeout): bool {
+        global $DB;
+        $lock = \core\lock\lock_config::get_lock_factory('local_fredkicommander')->get_lock('job' . $jobid, 0, 2 * $timeout);
+        if (!$lock) {
+            return false;
+        }
+        try {
+            $DB->delete_records_select(
+                'local_fredkicommander_job',
+                'timemodified < :old AND status IN (:a, :b, :c)',
+                ['old' => time() - self::KEEP, 'a' => 'done', 'b' => 'stopped', 'c' => 'failed']
+            );
+            $job = $DB->get_record('local_fredkicommander_job', ['id' => $jobid]);
+            if ($job) {
+                self::write_next($job, $timeout);
+            }
+        } finally {
+            $lock->release();
+        }
+        return true;
+    }
+
+    /**
+     * Writes the next batch of a job and saves the progress.
+     *
+     * @param \stdClass $job
+     * @param int $timeout
+     */
+    protected static function write_next(\stdClass $job, int $timeout): void {
+        if ($job->status === 'stopping') {
+            self::update($job, ['status' => 'stopped']);
             return;
         }
+        if (!in_array($job->status, ['queued', 'running'], true)) {
+            return;
+        }
+        if ($job->done >= $job->total) {
+            self::update($job, ['status' => 'done', 'error' => '', 'document' => '']);
+            return;
+        }
+        if ($job->status === 'queued') {
+            self::update($job, ['status' => 'running']);
+        }
         $chat = \context::instance_by_id($job->contextid);
-        self::update($job, ['status' => 'running', 'error' => '']);
         $agent = new agent($chat);
-        $agent->set_timeout(self::TIMEOUT);
+        $agent->set_timeout($timeout);
         $settings = content_writer::kind((string)($job->kind ?: 'questions'));
         $batches = (int)ceil($job->total / $settings['batch']);
-        $batch = 0;
-        $failures = 0;
-        $size = $settings['batch'];
-        while ($job->done < $job->total) {
-            $status = $DB->get_field('local_fredkicommander_job', 'status', ['id' => $job->id]);
-            if ($status === 'stopping' || $status === 'stopped') {
-                self::update($job, ['status' => 'stopped']);
-                return;
-            }
-            $count = min($size, $job->total - $job->done);
-            try {
-                $result = self::write_batch($chat, $agent, $job, $count, $batch++, $batches);
-            } catch (\Throwable $e) {
-                $result = ['added' => 0, 'logid' => 0, 'error' => $e->getMessage()];
-            }
-            if ($result['added'] > 0) {
-                $failures = 0;
-                $logids = json_decode((string)$job->logids, true) ?: [];
-                $logids[] = $result['logid'];
-                self::update($job, ['done' => $job->done + $result['added'], 'logids' => json_encode($logids), 'error' => '']);
-                continue;
-            }
-            $failures++;
-            $size = max(1, (int)floor($size / 2)); // Smaller batches answer faster.
-            self::update($job, ['error' => $result['error']]);
-            if ($failures >= self::MAXFAILURES) {
-                self::update($job, ['status' => 'failed']);
-                return;
-            }
+        $size = max(1, intdiv($settings['batch'], 2 ** min(4, (int)$job->failures))); // Smaller batches answer faster.
+        $count = min($size, $job->total - $job->done);
+        try {
+            $result = self::write_batch($chat, $agent, $job, $count, (int)$job->batchno, $batches);
+        } catch (\Throwable $e) {
+            $result = ['added' => 0, 'logid' => 0, 'error' => $e->getMessage()];
         }
-        self::update($job, ['status' => 'done', 'error' => '', 'document' => '']);
+        if ($result['added'] > 0) {
+            $logids = json_decode((string)$job->logids, true) ?: [];
+            $logids[] = $result['logid'];
+            $done = $job->done + $result['added'];
+            $changes = ['done' => $done, 'logids' => json_encode($logids), 'error' => '', 'failures' => 0,
+                'batchno' => $job->batchno + 1];
+            if ($done >= $job->total) {
+                $changes += ['status' => 'done', 'document' => ''];
+            }
+            self::update($job, $changes);
+            return;
+        }
+        $failures = $job->failures + 1;
+        $changes = ['error' => $result['error'], 'failures' => $failures, 'batchno' => $job->batchno + 1];
+        if ($failures >= self::MAXFAILURES) {
+            $changes['status'] = 'failed';
+        }
+        self::update($job, $changes);
     }
 
     /**

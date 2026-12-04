@@ -1,5 +1,11 @@
 # Changes
 
+## 1.9.1 (2026-12-04)
+
+- Contents from a document no longer depend on the cron: while the chat is open, it writes one batch after the other
+  itself. The background task (cron, or started at once) still takes over when the chat is closed; a lock makes sure
+  that only one of them works on a job at a time. Jobs that were waiting for the cron go on as soon as the chat is open.
+
 ## 1.9.0 (2026-12-04)
 
 - New read tool course_report: reports and statistics of a course – overview, time spent per participant

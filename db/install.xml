@@ -15,6 +15,8 @@
         <FIELD NAME="undodata" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON data to revert the change, empty if not revertible"/>
         <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="done" SEQUENCE="false" COMMENT="done, failed or reverted"/>
         <FIELD NAME="error" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="batchno" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of the next batch"/>
+        <FIELD NAME="failures" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Failed batches in a row"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timereverted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
@@ -60,6 +62,8 @@
         <FIELD NAME="document" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Text of the attached document"/>
         <FIELD NAME="logids" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON list of log entries, for undo"/>
         <FIELD NAME="error" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="batchno" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Number of the next batch"/>
+        <FIELD NAME="failures" TYPE="int" LENGTH="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Failed batches in a row"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>

@@ -25,7 +25,7 @@ use local_fredkicommander\chat_context;
 use local_fredkicommander\question_job;
 
 /**
- * Quiz questions from a document: starts the background job, reports its progress or stops it.
+ * Contents from a document: starts the job, writes its next batch, reports its progress or stops it.
  *
  * @package    local_fredkicommander
  * @copyright  2026 LERNSTEINE® Ralf Hagemeister
@@ -39,7 +39,7 @@ class questions extends external_api {
      */
     public static function execute_parameters(): external_function_parameters {
         return new external_function_parameters([
-            'action' => new external_value(PARAM_ALPHA, 'start, status or stop'),
+            'action' => new external_value(PARAM_ALPHA, 'start, status, step or stop'),
             'contextid' => new external_value(PARAM_INT, 'chat context'),
             'jobid' => new external_value(PARAM_INT, 'job (status, stop)', VALUE_DEFAULT, 0),
             'cmid' => new external_value(PARAM_INT, 'quiz (start)', VALUE_DEFAULT, 0),
@@ -102,6 +102,14 @@ class questions extends external_api {
                 $job = question_job::get($params['jobid']);
                 break;
             case 'status':
+                $job = question_job::get($params['jobid']);
+                break;
+            case 'step':
+                // The open chat writes the next batch itself, so neither the cron nor a PHP path is needed.
+                $job = question_job::get($params['jobid']);
+                $timeout = max(30, (int)get_config('local_fredkicommander', 'timeout') ?: 180);
+                \core_php_time_limit::raise($timeout + 60);
+                question_job::step((int)$job->id, $timeout);
                 $job = question_job::get($params['jobid']);
                 break;
             default:

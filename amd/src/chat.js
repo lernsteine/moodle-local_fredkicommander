@@ -522,11 +522,15 @@ export const init = async(config) => {
         }
         polling.add(entry);
         let misses = 0;
+        let wait = 0;
         while (entry.state === 'running' && entry.jobid && misses < 20) {
-            await new Promise((resolve) => setTimeout(resolve, POLL));
+            await new Promise((resolve) => setTimeout(resolve, wait));
+            const before = entry.done;
+            const started = Date.now();
             try {
-                const before = entry.done;
-                const status = await call('local_fredkicommander_questions', {action: 'status',
+                // The open chat writes the next batch itself (no cron needed). If the background task is working
+                // on the job right now, the server only reports the progress.
+                const status = await call('local_fredkicommander_questions', {action: 'step',
                     contextid: config.contextid, jobid: entry.jobid});
                 misses = 0;
                 applyStatus(entry, status);
@@ -534,9 +538,11 @@ export const init = async(config) => {
                     save();
                 }
             } catch (error) {
-                // A short network problem: try again.
+                // A short network problem or a time limit of the web server: try again.
                 misses++;
             }
+            // Go on at once after a batch; wait a little while someone else is working on the job.
+            wait = Date.now() - started > POLL ? 500 : POLL;
             renderQuestions(entry);
             scroll();
         }

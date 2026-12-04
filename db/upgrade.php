@@ -101,5 +101,20 @@ function xmldb_local_fredkicommander_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121000, 'local', 'fredkicommander');
     }
 
+    if ($oldversion < 2026121101) {
+        // The open chat writes the batches of a job as well: the job keeps its place between the calls.
+        $table = new xmldb_table('local_fredkicommander_job');
+        $fields = [
+            new xmldb_field('batchno', XMLDB_TYPE_INTEGER, '5', null, XMLDB_NOTNULL, null, '0', 'error'),
+            new xmldb_field('failures', XMLDB_TYPE_INTEGER, '3', null, XMLDB_NOTNULL, null, '0', 'batchno'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+        upgrade_plugin_savepoint(true, 2026121101, 'local', 'fredkicommander');
+    }
+
     return true;
 }
