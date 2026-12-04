@@ -37,6 +37,14 @@ const KEYS = [
 ];
 /** Seconds between two questions about the progress of a background job. */
 const POLL = 3000;
+
+/**
+ * Waits.
+ *
+ * @param {Number} ms
+ * @returns {Promise}
+ */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const S = {};
 
 /**
@@ -524,7 +532,7 @@ export const init = async(config) => {
         let misses = 0;
         let wait = 0;
         while (entry.state === 'running' && entry.jobid && misses < 20) {
-            await new Promise((resolve) => setTimeout(resolve, wait));
+            await sleep(wait);
             const before = entry.done;
             const started = Date.now();
             try {
