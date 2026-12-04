@@ -1,5 +1,15 @@
 # Changes
 
+## 1.9.0 (2026-12-04)
+
+- New read tool course_report: reports and statistics of a course – overview, time spent per participant
+  (estimated from the standard log, sessions with pauses up to 30 minutes), sessions, actions, first and last access,
+  views per activity, completion per activity and of the course, grade items and course totals. Period selectable.
+- New read tool site_report: statistics of the whole site – accounts, active users, new users, logins, courses and the
+  most active courses.
+- FredKI® answers questions about time spent, activity, grades and completion directly instead of referring to the
+  Moodle reports. Reports need report/log:view (grades: moodle/grade:viewall).
+
 ## 1.8.2 (2026-12-03)
 
 - A clear message when the AI model sends an empty answer.

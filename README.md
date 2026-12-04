@@ -43,6 +43,8 @@ herself, and in a course chat it can only change that course.
 | toggle_plugin | write | site |
 | list_categories, list_courses | read | site |
 | course_overview | read | site, course |
+| course_report (time spent, activity, completion, grades) | read | site, course |
+| site_report (accounts, logins, most active courses) | read | site |
 | create_category, create_course | write | site |
 | update_course, add_section, update_section | write | site, course |
 | add_activity (label, page, url, forum, assign), add_block | write | site, course |

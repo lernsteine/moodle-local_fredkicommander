@@ -37,6 +37,8 @@ class registry {
         tool\list_categories::class,
         tool\list_courses::class,
         tool\course_overview::class,
+        tool\course_report::class,
+        tool\site_report::class,
         tool\create_category::class,
         tool\create_course::class,
         tool\update_course::class,
