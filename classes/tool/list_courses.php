@@ -29,7 +29,8 @@ class list_courses extends base {
      * @return string
      */
     public function description(): string {
-        return 'Search courses by name or short name (empty search lists the newest courses). Returns id, names, category, format.';
+        return 'Search courses by name or short name (empty search lists all courses). Returns id, names, category, format ' .
+            'and the number of participants (active enrolments). "sort": newest (default), participants (most first) or name.';
     }
 
     /**
@@ -40,6 +41,7 @@ class list_courses extends base {
         return [
             'search' => [PARAM_TEXT, false, 'search words'],
             'categoryid' => [PARAM_INT, false, 'only courses in this category'],
+            'sort' => [PARAM_ALPHA, false, 'newest, participants or name'],
         ];
     }
 
@@ -102,8 +104,24 @@ class list_courses extends base {
                   JOIN {course_categories} cc ON cc.id = c.category
                  WHERE $where
               ORDER BY c.id DESC";
+        $courses = $DB->get_records_sql($sql, $params, 0, 2000);
+        // Participants of all courses in one query: active enrolments in enabled enrolment methods.
+        $counts = $DB->get_records_sql_menu(
+            'SELECT e.courseid, COUNT(DISTINCT ue.userid)
+               FROM {user_enrolments} ue
+               JOIN {enrol} e ON e.id = ue.enrolid
+              WHERE e.status = :enabled AND ue.status = :active
+           GROUP BY e.courseid',
+            ['enabled' => ENROL_INSTANCE_ENABLED, 'active' => ENROL_USER_ACTIVE]
+        );
+        $sort = $args['sort'] ?? '';
+        if ($sort === 'participants') {
+            uasort($courses, fn($a, $b) => ($counts[$b->id] ?? 0) <=> ($counts[$a->id] ?? 0));
+        } else if ($sort === 'name') {
+            uasort($courses, fn($a, $b) => strcasecmp($a->fullname, $b->fullname));
+        }
         $list = [];
-        foreach ($DB->get_records_sql($sql, $params, 0, 40) as $course) {
+        foreach ($courses as $course) {
             $context = \context_course::instance($course->id);
             if (!$course->visible && !has_capability('moodle/course:viewhiddencourses', $context)) {
                 continue;
@@ -116,7 +134,16 @@ class list_courses extends base {
                 'categoryid' => (int)$course->category,
                 'format' => $course->format,
                 'visible' => (bool)$course->visible,
+                'participants' => (int)($counts[$course->id] ?? 0),
             ];
+            if (count($list) >= 40) {
+                break;
+            }
+        }
+        $total = count($courses);
+        if ($total > count($list)) {
+            return ['result' => ['courses' => $list, 'note' => "Showing " . count($list) . " of $total courses."],
+                'summary' => '', 'undo' => null];
         }
         return ['result' => ['courses' => $list], 'summary' => '', 'undo' => null];
     }

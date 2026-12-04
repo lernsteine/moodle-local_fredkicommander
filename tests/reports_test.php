@@ -27,6 +27,7 @@ namespace local_fredkicommander;
  * @covers     \local_fredkicommander\tool\course_report
  * @covers     \local_fredkicommander\tool\site_report
  * @covers     \local_fredkicommander\pseudonyms
+ * @covers     \local_fredkicommander\tool\list_courses
  */
 final class reports_test extends \advanced_testcase {
     /**
@@ -149,5 +150,27 @@ final class reports_test extends \advanced_testcase {
         $this->assertGreaterThanOrEqual(4, $site['users']);
         $this->assertEquals($course->id, $site['mostactivecourses'][0]['courseid']);
         $this->assertEquals(2, $site['mostactivecourses'][0]['activeusers']);
+    }
+
+    /**
+     * The course list gives the number of participants and sorts by it.
+     */
+    public function test_list_courses_by_participants(): void {
+        $this->resetAfterTest();
+        $gen = $this->getDataGenerator();
+        $small = $gen->create_course(['fullname' => 'Klein']);
+        $big = $gen->create_course(['fullname' => 'Groß']);
+        $gen->create_course(['fullname' => 'Leer']);
+        $gen->create_and_enrol($small, 'student');
+        for ($i = 0; $i < 3; $i++) {
+            $gen->create_and_enrol($big, 'student');
+        }
+        $this->setAdminUser();
+        $tool = registry::get(\context_system::instance(), 'list_courses');
+        $courses = $tool->run(['sort' => 'participants'])['result']['courses'];
+        $this->assertEquals($big->id, $courses[0]['id']);
+        $this->assertEquals(3, $courses[0]['participants']);
+        $this->assertEquals(1, $courses[1]['participants']);
+        $this->assertEquals(0, $courses[2]['participants']);
     }
 }

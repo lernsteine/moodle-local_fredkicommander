@@ -1,5 +1,12 @@
 # Changes
 
+## 2.0.1 (2026-12-04)
+
+- list_courses gives the number of participants of every course and sorts by it ("sort": participants), so questions
+  like "the course with the most participants" need one look-up instead of one per course.
+- In the last round FredKI® is told to answer with the data it has; answers like "I am checking the next course" no
+  longer end a conversation.
+
 ## 2.0.0 (2026-12-04)
 
 - Privacy: names in reports reach FredKI® only as pseudonyms like [[user:123]]; the chat shows the real names
