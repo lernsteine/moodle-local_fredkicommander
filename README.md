@@ -5,7 +5,7 @@ Configure Moodle by instruction. Type what you want, for example "Force users to
 FredKI® agent works out the steps. Moodle carries them out with **your own rights**, logs every
 change and lets you undo it with one click.
 
-Requires Moodle 4.5 or later and an AI endpoint: your own FredKI® installation (open source,
+Requires Moodle 4.5 or later (tested up to 5.3) and an AI endpoint: your own FredKI® installation (open source,
 https://github.com/lernsteine/FredKI) or FredKI® hosting by LERNSTEINE® (https://fredki.com).
 Any other OpenAI compatible chat completions endpoint works as well.
 
@@ -15,8 +15,15 @@ Any other OpenAI compatible chat completions endpoint works as well.
   and for a single course (course "More" menu).
 * Discreet quick access button (bottom left) that slides the chat in on every page. Users who may
   use both can switch between "This course" and "Website".
+* Chat history (Chronik) on the server, per user and scope.
 * Changes are carried out immediately (default) or shown as a plan that has to be confirmed first.
 * Change log with undo for every step.
+* Contents: quiz questions, glossary entries, book chapters, forum discussions, texts of pages and
+  labels. Attach a PDF, Word, PowerPoint, OpenDocument or text file and FredKI® writes them from the
+  document, a few at a time, with a progress card. The open chat writes them itself; the cron takes
+  over when the chat is closed.
+* Reports and statistics: time spent per participant (estimated from the standard log), activity,
+  views, completion and grades of a course; accounts, logins and the most active courses of the site.
 * Moodle looks up matching settings (site chat) or the course structure (course chat) before it
   asks FredKI®, so most instructions need a single request.
 
@@ -47,7 +54,11 @@ herself, and in a course chat it can only change that course.
 | site_report (accounts, logins, most active courses) | read | site |
 | create_category, create_course | write | site |
 | update_course, add_section, update_section | write | site, course |
-| add_activity (label, page, url, forum, assign), add_block | write | site, course |
+| add_activity (every installed activity type), add_block, rename_activity | write | site, course |
+| get_activity_settings | read | site, course |
+| update_activity_setting (every setting of an activity, texts of pages and labels) | write | site, course |
+| add_quiz_questions, add_glossary_entries, add_book_chapters, add_forum_discussion | write | site, course |
+| create_event | write | site, course |
 | find_users | read | site, course (participants) |
 | create_user | write | site |
 | enrol_user, unenrol_user | write | site, course |
@@ -63,17 +74,25 @@ A new tool is one class in `classes/tool/` plus an entry in `classes/registry.ph
 ## Safety
 
 * Every step is checked against the normal Moodle capabilities of the user in the target context.
+  In a course chat only that course can be changed or read.
 * Settings are changed only through the admin tree (normal validation, config log, callbacks).
   Passwords, keys, tokens, the settings of this plugin and a configurable list of further settings
   can neither be read nor changed. Authentication plugins cannot be switched.
+* Undo: users undo their own changes. `local/fredkicommander:viewlog` also allows undoing changes of
+  others; changes of site settings and plugins can only be undone with `moodle/site:config`.
 * Personal data: by default FredKI® only sees user ids and names. Email addresses and usernames are
-  sent only if enabled.
+  sent only if enabled. Names in reports (time spent, grades, completion) are sent as pseudonyms
+  like `[[user:123]]`; only the browser shows the real names.
+* Attached documents are not stored as files. Their text is kept only until the contents are written.
 * Capability `local/fredkicommander:use` (default: manager, editing teacher) opens the chat;
   `local/fredkicommander:viewlog` (default: manager) shows the change log of all users.
+* No shell commands, no external libraries loaded at runtime. PdfParser is bundled (see
+  `thirdpartylibs.xml`).
 
 ## Setup
 
-1. Install the plugin.
+1. Install the plugin. A regular cron is recommended (contents from documents go on when the chat
+   is closed).
 2. Site administration → Plugins → Local plugins → FredKI® Commander → Settings: enter the OpenAI
    compatible chat completions endpoint of your FredKI® agent and its API key. FredKI® is freely
    available at https://github.com/lernsteine/FredKI.
