@@ -86,7 +86,15 @@ class search_images extends base {
      * @return array
      */
     public function run(array $args): array {
-        $found = images::search($args['query'], !empty($args['free_only']), (int)($args['count'] ?? 5) ?: 5);
+        $free = !empty($args['free_only']);
+        $count = (int)($args['count'] ?? 5) ?: 5;
+        $found = images::search($args['query'], $free, $count);
+        // Nothing found for several words: try again with fewer words.
+        $words = preg_split('~\s+~u', trim($args['query']), -1, PREG_SPLIT_NO_EMPTY);
+        while (!$found && count($words) > 1) {
+            array_pop($words);
+            $found = images::search(implode(' ', $words), $free, $count);
+        }
         return ['result' => ['images' => $found, 'note' => $found ? 'Choose the image whose title fits best.' :
             'Nothing found: try other or fewer English words.'], 'summary' => '', 'undo' => null];
     }

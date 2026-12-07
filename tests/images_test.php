@@ -186,6 +186,9 @@ final class images_test extends \advanced_testcase {
         $this->assertArrayHasKey('search_images', $tools);
         $found = $tools['search_images']->run(['query' => 'economics'])['result']['images'];
         $this->assertCount(2, $found);
+        // Nothing for several words: the search tries again with fewer words.
+        $fewer = $tools['search_images']->run(['query' => 'economics sheep meadow'])['result']['images'];
+        $this->assertCount(2, $fewer);
         $this->assertTrue($found[0]['needs_credit']);
         $this->assertFalse($found[1]['needs_credit']);
 

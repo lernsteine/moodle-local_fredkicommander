@@ -1,5 +1,11 @@
 # Changes
 
+## 2.1.4 (2026-12-07)
+
+- An image "that fits the course": if FredKI® answers without searching although the image search is on, it is asked
+  once more to search with English words for the course topic. It no longer claims that the search does not work.
+- search_images tries again with fewer words when nothing is found.
+
 ## 2.1.3 (2026-12-07)
 
 - New tool set_image_size: changes the displayed size (pixels or percent) and alignment of images in text and media

@@ -119,6 +119,7 @@ class agent {
         $fakeretried = false;
         $errorretried = false;
         $imagemoved = false;
+        $imageretried = false;
         for ($round = 0; $round <= $maxrounds; $round++) {
             $raw = $this->call([['role' => 'user', 'content' => $prompt]]);
             $answer = $this->parse($raw);
@@ -139,6 +140,16 @@ class agent {
                     'address, "insert URL here" or the like). Never do that. Answer again: use real contents only. If you ' .
                     'cannot provide what the user wants (e.g. you have no image), leave "plan" empty and say so plainly in ' .
                     '"reply", and tell the user what is possible instead.';
+                continue;
+            }
+            // An image was asked for, the image search is there, but FredKI gave up without searching.
+            if (empty($answer['read']) && empty($answer['plan']) && $round < $maxrounds && !$imageretried
+                    && $this->image_not_searched($message, $reads)) {
+                $imageretried = true;
+                $prompt .= "\n\n### Your previous answer\n" . $raw . "\n\nYou have not searched for an image yet, and " .
+                    'the image search works. Put search_images in "read" now with 1-3 English words for the topic ' .
+                    '(translate the topic or the course name into English, e.g. "Lernen für eine bessere Welt" -> ' .
+                    '"sustainability learning"). Then plan add_image with the best result. Do not ask the user.';
                 continue;
             }
             // A new quiz without questions although questions were asked for: let FredKI complete the plan at once.
@@ -315,6 +326,29 @@ class agent {
         return [$name, $args];
     }
 
+    /**
+     * Whether the user asked for an image, FredKI may search one and has not done so yet.
+     *
+     * @param string $message
+     * @param string[] $reads look-ups done so far
+     * @return bool
+     */
+    protected function image_not_searched(string $message, array $reads): bool {
+        if (!isset($this->tools['search_images']) || !preg_match('~bild|image|foto|photo|picture|grafik~iu', $message)) {
+            return false;
+        }
+        if (preg_match('~gr(ö|oe)(ß|ss)e|size|breit|width|zentr|center|kleiner|größer|smaller|bigger~iu', $message)) {
+            return false; // Changing an image that is already there.
+        }
+        $searched = get_string('tool_search_images', 'local_fredkicommander', '');
+        foreach ($reads as $read) {
+            if (strpos($read, $searched) === 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Words with which a user really asks for the course image (the picture in course lists and on the dashboard). */
     const COURSEIMAGE = '~kurs[ -]?bild|course[ -]?(image|picture)|übersichtsbild|uebersichtsbild|vorschaubild|titelbild|' .
         'kurskachel|course card|dashboard|meine kurse|my courses~iu';
@@ -487,7 +521,9 @@ Always answer with exactly one JSON object and nothing else:
   explicitly says "Kursbild"/"course image" (the picture in course lists and on the dashboard).
   Images come from the user ("image": "attached", if she attached one) or, if the tool search_images is in your
   list, from search_images (for the course image with "free_only": true);
-  pick the result whose title fits the course best. Image refs ("attached", "openverse:...") only work as the
+  pick the result whose title fits the course best. For "an image that fits the course" search with English words
+  for the course topic (translate the course name). Never say the image search does not work unless search_images
+  returned an error; if nothing fits, search again with other words. Image refs ("attached", "openverse:...") only work as the
   argument "image" of add_image or set_course_image, never inside HTML. To put an image into an existing text and
   media area use add_image with its "cmid". To make an image smaller, bigger, centred or left/right use
   set_image_size (the size is a display setting, like in the image dialogue of the editor; never say it is not
