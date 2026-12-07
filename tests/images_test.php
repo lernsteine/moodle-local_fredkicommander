@@ -230,4 +230,46 @@ final class images_test extends \advanced_testcase {
         $this->assertFalse(agent::fake_content(['name' => 'imageurl', 'value' => '1']));
         $this->assertTrue(agent::fake_plan([['tool' => 'add_activity', 'args' => ['content' => 'Platzhalter']]]));
     }
+
+    /**
+     * An image ref in HTML becomes an add_image step.
+     */
+    public function test_image_step(): void {
+        $html = '<img src="openverse:39d8b392-29e2" alt="Schaf auf dem Weg">';
+        [$tool, $args] = agent::image_step('update_activity_setting', ['cmid' => 221, 'field' => 'content', 'value' => $html]);
+        $this->assertEquals('add_image', $tool);
+        $this->assertEquals(['image' => 'openverse:39d8b392-29e2', 'alt' => 'Schaf auf dem Weg', 'cmid' => 221], $args);
+        $label = ['type' => 'label', 'section' => 1, 'content' => '<img src="attached">'];
+        [$tool, $args] = agent::image_step('add_activity', $label);
+        $this->assertEquals('add_image', $tool);
+        $this->assertEquals(['image' => 'attached', 'section' => 1], $args);
+        [$tool] = agent::image_step('add_activity', ['type' => 'label', 'content' => '<p>Text</p>']);
+        $this->assertEquals('add_activity', $tool);
+    }
+
+    /**
+     * An image can be added to an existing text and media area, and undo restores it; "content" of a label is its text.
+     */
+    public function test_image_into_label(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $label = $this->getDataGenerator()->create_module('label', ['course' => $course->id, 'intro' => '<p>Schaf</p>']);
+        $chat = \context_course::instance($course->id);
+        $this->attach_image();
+        $results = $this->run_plan($chat, [
+            ['tool' => 'update_activity_setting', 'args' => ['cmid' => $label->cmid, 'field' => 'content',
+                'value' => '<p>Ein Schaf</p>']],
+            ['tool' => 'add_image', 'args' => ['image' => 'attached', 'cmid' => $label->cmid, 'alt' => 'Schaf']],
+        ]);
+        $intro = $DB->get_field('label', 'intro', ['id' => $label->id]);
+        $this->assertStringStartsWith('<p>Ein Schaf</p>', $intro);
+        $this->assertStringContainsString('@@PLUGINFILE@@/bild.png', $intro);
+        $context = \context_module::instance($label->cmid);
+        $this->assertCount(1, get_file_storage()->get_area_files($context->id, 'mod_label', 'intro', 0, 'id', false));
+        logger::revert($results[1]['logid']);
+        $this->assertEquals('<p>Ein Schaf</p>', $DB->get_field('label', 'intro', ['id' => $label->id]));
+        $this->assertEmpty(get_file_storage()->get_area_files($context->id, 'mod_label', 'intro', 0, 'id', false));
+    }
 }

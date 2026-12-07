@@ -78,6 +78,11 @@ class update_activity_setting extends base {
             }
         } else {
             $columns = activity_settings::columns($cm->modname);
+            // Texts: "content" of a label is its "intro", and the other way round for a page.
+            $alias = ['content' => 'intro', 'text' => 'intro', 'description' => 'intro', 'intro' => 'content'][$field] ?? '';
+            if (!isset($columns[$field]) && $alias !== '' && isset($columns[$alias])) {
+                $field = $alias;
+            }
             if (!isset($columns[$field])) {
                 $a = (object)['field' => $field, 'type' => $cm->modname];
                 throw new moodle_exception('unknownactivitysetting', 'local_fredkicommander', '', $a);

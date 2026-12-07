@@ -1,5 +1,13 @@
 # Changes
 
+## 2.1.1 (2026-12-07)
+
+- An image found by the image search or attached in the chat is always stored in Moodle: if FredKI® puts it into the
+  HTML of a text and media area ("src": "openverse:..."), Moodle turns the step into add_image.
+- add_image with "cmid" adds the image below the text of an existing text and media area (undo restores the text).
+- update_activity_setting: "content" of a text and media area means its text ("intro"), and the other way round.
+- If steps of a plan cannot be carried out, FredKI® gets the errors and corrects the plan once before the user sees it.
+
 ## 2.1.0 (2026-12-07)
 
 - New tool manage_activity: delete, move or duplicate activities and resources. Deleted activities go to the recycle

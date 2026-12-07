@@ -35,8 +35,9 @@ class add_image extends base {
     public function description(): string {
         return 'Show an image on the course page (text and media area with the image, stored in Moodle). ' .
             'image = "attached" (image the user attached in the chat) or a "ref" from search_images. ' .
-            'Default: section 0 and position "top" (first item). Images that need credit get a credit line ' .
-            'automatically. alt = short description of the image for screen readers.';
+            'Default: section 0 and position "top" (first item). With "cmid" of an existing text and media area the ' .
+            'image is added below its text instead. Images that need credit get a credit line automatically. ' .
+            'alt = short description of the image for screen readers. Never put image refs into HTML of other tools.';
     }
 
     /**
@@ -52,6 +53,7 @@ class add_image extends base {
             'position' => [PARAM_ALPHA, false, '"top" (default) or "bottom" of the section'],
             'alt' => [PARAM_TEXT, false, 'short description of the image'],
             'caption' => [PARAM_TEXT, false, 'optional text below the image'],
+            'cmid' => [PARAM_INT, false, 'existing text and media area (label) to put the image into'],
         ];
     }
 
@@ -76,6 +78,12 @@ class add_image extends base {
         $context = \context_course::instance($course->id);
         require_capability('moodle/course:manageactivities', $context);
         require_capability('mod/label:addinstance', $context);
+        if (!empty($args['cmid'])) {
+            $cm = get_coursemodule_from_id('label', $args['cmid'], $course->id, false, MUST_EXIST);
+            require_capability('moodle/course:manageactivities', \context_module::instance($cm->id));
+            $section = (int)$DB->get_field('course_sections', 'section', ['id' => $cm->section]);
+            return [$course, images::describe($args['image']), $section];
+        }
         $section = (int)($args['section'] ?? 0);
         if (!$DB->record_exists('course_sections', ['course' => $course->id, 'section' => $section])) {
             throw new moodle_exception('sectionnotfound', 'local_fredkicommander', '', $section);
@@ -91,6 +99,11 @@ class add_image extends base {
      */
     public function preview(array $args): string {
         [$course, $image, $section] = $this->check($args);
+        if (!empty($args['cmid'])) {
+            $cm = get_coursemodule_from_id('label', $args['cmid'], $course->id, false, MUST_EXIST);
+            return get_string('tool_add_image_into', 'local_fredkicommander', (object)[
+                'name' => $image['name'], 'label' => format_string($cm->name)]);
+        }
         return get_string('tool_add_image', 'local_fredkicommander', (object)[
             'name' => $image['name'], 'course' => format_string($course->fullname),
             'section' => get_section_name($course, $section)]);
@@ -110,6 +123,10 @@ class add_image extends base {
         $course = $checked[0];
         $section = $checked[2];
         $image = images::load($args['image']);
+        $html = $this->html($image, $args);
+        if (!empty($args['cmid'])) {
+            return $this->into_label($course, (int)$args['cmid'], $image, $html);
+        }
 
         // The image goes into a draft area; Moodle moves it into the label when the label is created.
         $draftid = file_get_unused_draft_itemid();
@@ -121,20 +138,7 @@ class add_image extends base {
             'filepath' => '/',
             'filename' => $image['filename'],
         ], $image['content']);
-
         $alt = trim((string)($args['alt'] ?? '')) ?: $image['title'];
-        $html = \html_writer::empty_tag('img', ['src' => '@@PLUGINFILE@@/' . rawurlencode($image['filename']),
-            'alt' => $alt, 'class' => 'img-fluid', 'style' => 'width: 100%; height: auto;']);
-        $below = [];
-        if (!empty($args['caption'])) {
-            $below[] = s($args['caption']);
-        }
-        if ($image['needs_credit']) {
-            $below[] = \html_writer::tag('small', $image['credit']);
-        }
-        if ($below) {
-            $html .= \html_writer::tag('p', implode('<br>', $below), ['class' => 'text-muted']);
-        }
         $info = (object)[
             'modulename' => 'label',
             'course' => $course->id,
@@ -158,13 +162,88 @@ class add_image extends base {
     }
 
     /**
+     * HTML of the image with caption and credit line.
+     *
+     * @param array $image loaded image
+     * @param array $args
+     * @return string
+     */
+    protected function html(array $image, array $args): string {
+        $alt = trim((string)($args['alt'] ?? '')) ?: $image['title'];
+        $html = \html_writer::empty_tag('img', ['src' => '@@PLUGINFILE@@/' . rawurlencode($image['filename']),
+            'alt' => $alt, 'class' => 'img-fluid', 'style' => 'width: 100%; height: auto;']);
+        $below = [];
+        if (!empty($args['caption'])) {
+            $below[] = s($args['caption']);
+        }
+        if ($image['needs_credit']) {
+            $below[] = \html_writer::tag('small', $image['credit']);
+        }
+        if ($below) {
+            $html .= \html_writer::tag('p', implode('<br>', $below), ['class' => 'text-muted']);
+        }
+        return $html;
+    }
+
+    /**
+     * Adds the image below the text of an existing text and media area.
+     *
+     * @param \stdClass $course
+     * @param int $cmid
+     * @param array $image
+     * @param string $html
+     * @return array
+     */
+    protected function into_label(\stdClass $course, int $cmid, array $image, string $html): array {
+        global $DB;
+        $cm = get_coursemodule_from_id('label', $cmid, $course->id, false, MUST_EXIST);
+        $context = \context_module::instance($cm->id);
+        $label = $DB->get_record('label', ['id' => $cm->instance], '*', MUST_EXIST);
+        $backup = images::backup_area($context->id, 'mod_label', 'intro', 0);
+        $fs = get_file_storage();
+        $filename = $image['filename'];
+        if ($fs->file_exists($context->id, 'mod_label', 'intro', 0, '/', $filename)) {
+            $filename = time() . '-' . $filename;
+            $html = str_replace(rawurlencode($image['filename']), rawurlencode($filename), $html);
+        }
+        $fs->create_file_from_string([
+            'contextid' => $context->id,
+            'component' => 'mod_label',
+            'filearea' => 'intro',
+            'itemid' => 0,
+            'filepath' => '/',
+            'filename' => $filename,
+        ], $image['content']);
+        $DB->update_record('label', (object)['id' => $label->id, 'intro' => $label->intro . $html,
+            'introformat' => FORMAT_HTML, 'timemodified' => time()]);
+        rebuild_course_cache($course->id, true);
+        return [
+            'result' => ['cmid' => (int)$cm->id, 'courseid' => (int)$course->id],
+            'summary' => get_string('done_add_image_into', 'local_fredkicommander', (object)[
+                'name' => $image['title'], 'label' => format_string($cm->name)]),
+            'undo' => ['into' => (int)$cm->id, 'intro' => $label->intro, 'introformat' => (int)$label->introformat,
+                'backupid' => $backup],
+        ];
+    }
+
+    /**
      * Reverts a change made by run().
      *
      * @param array $undo
      */
     public function revert(array $undo): void {
-        global $CFG;
+        global $CFG, $DB;
         require_once($CFG->dirroot . '/course/lib.php');
+        if (!empty($undo['into'])) {
+            $cm = get_coursemodule_from_id('label', $undo['into'], 0, false, MUST_EXIST);
+            $context = \context_module::instance($cm->id);
+            require_capability('moodle/course:manageactivities', $context);
+            $DB->update_record('label', (object)['id' => $cm->instance, 'intro' => $undo['intro'],
+                'introformat' => $undo['introformat'], 'timemodified' => time()]);
+            images::restore_area($context->id, 'mod_label', 'intro', 0, (int)$undo['backupid']);
+            rebuild_course_cache($cm->course, true);
+            return;
+        }
         $cm = get_coursemodule_from_id('', $undo['cmid'], 0, false, MUST_EXIST);
         require_capability('moodle/course:manageactivities', \context_module::instance($cm->id));
         course_delete_module($cm->id);

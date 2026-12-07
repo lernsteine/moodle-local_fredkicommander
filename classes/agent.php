@@ -117,6 +117,7 @@ class agent {
         $retried = false;
         $quizretried = false;
         $fakeretried = false;
+        $errorretried = false;
         for ($round = 0; $round <= $maxrounds; $round++) {
             $raw = $this->call([['role' => 'user', 'content' => $prompt]]);
             $answer = $this->parse($raw);
@@ -146,6 +147,24 @@ class agent {
                     '"$N.cmid" (N = number of the add_activity step) and the contents (or "count" with an attached ' .
                     'document). Do not ask the user.';
                 continue;
+            }
+            // Steps that cannot be carried out (wrong field, unknown id ...): let FredKI correct the plan once.
+            if (empty($answer['read']) && $round < $maxrounds && !$errorretried) {
+                [$check] = $this->prepare_plan($answer['plan'] ?? []);
+                $errors = [];
+                foreach ($check as $step) {
+                    if (!$step['ok']) {
+                        $errors[] = ['step' => $step['index'], 'tool' => $step['tool'], 'error' => $step['error']];
+                    }
+                }
+                if ($errors) {
+                    $errorretried = true;
+                    $prompt .= "\n\n### Your previous answer\n" . $raw . "\n\nThese steps of your plan cannot be carried " .
+                        'out: ' . json_encode($errors, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n" .
+                        'Answer again with a corrected complete plan (other tool or other arguments; use "read" if you ' .
+                        'need data). If it is not possible, leave "plan" empty and say so plainly in "reply".';
+                    continue;
+                }
             }
             if (empty($answer['read']) || $round == $maxrounds) {
                 break;
@@ -201,6 +220,7 @@ class agent {
         foreach (array_slice(array_values($rawplan), 0, self::MAX_STEPS) as $i => $item) {
             $name = is_array($item) ? (string)($item['tool'] ?? '') : '';
             $args = is_array($item['args'] ?? null) ? $item['args'] : [];
+            [$name, $args] = self::image_step($name, $args);
             $step = ['index' => $i + 1, 'tool' => $name, 'preview' => '', 'ok' => true, 'error' => ''];
             try {
                 $tool = registry::get($this->chat, $name);
@@ -251,6 +271,40 @@ class agent {
             }
         }
         return false;
+    }
+
+    /**
+     * A step that puts an image ref ("openverse:..." or "attached") into HTML becomes an add_image step:
+     * the image has to be stored in Moodle, a ref in HTML would show nothing.
+     *
+     * @param string $name tool
+     * @param array $args
+     * @return array [tool, args]
+     */
+    public static function image_step(string $name, array $args): array {
+        if (in_array($name, ['add_image', 'set_course_image'], true)) {
+            return [$name, $args];
+        }
+        foreach ($args as $value) {
+            if (!is_string($value) || !preg_match('~src\s*=\s*["\']?(openverse:[A-Za-z0-9_-]+|attached)~i', $value, $m)) {
+                continue;
+            }
+            $new = ['image' => $m[1]];
+            if (preg_match('~alt\s*=\s*["\']([^"\']*)~i', $value, $alt)) {
+                $new['alt'] = html_entity_decode($alt[1], ENT_QUOTES, 'UTF-8');
+            }
+            if ($name === 'update_activity_setting' && !empty($args['cmid'])) {
+                $new['cmid'] = $args['cmid'];
+            } else {
+                foreach (['courseid', 'section', 'position'] as $key) {
+                    if (isset($args[$key])) {
+                        $new[$key] = $args[$key];
+                    }
+                }
+            }
+            return ['add_image', $new];
+        }
+        return [$name, $args];
     }
 
     /**
@@ -393,7 +447,9 @@ Always answer with exactly one JSON object and nothing else:
 - Images: "Kursbild"/"course image" means the course image (set_course_image). "An image at the top of the course"
   means add_image (section 0, position "top"). Images come from the user ("image": "attached", if she attached one)
   or, if the tool search_images is in your list, from search_images (for the course image with "free_only": true);
-  pick the result whose title fits the course best. Without an attached image and without search_images: do not
+  pick the result whose title fits the course best. Image refs ("attached", "openverse:...") only work as the
+  argument "image" of add_image or set_course_image, never inside HTML. To put an image into an existing text and
+  media area use add_image with its "cmid". Without an attached image and without search_images: do not
   create anything; ask the user to attach an image with the paper clip.
 - New activities go to the end of the section; if the user wants them at the top or "first", use "position": "top".
 - Delete, move or duplicate activities with manage_activity (one step each; cmid from course_overview). Never tell
