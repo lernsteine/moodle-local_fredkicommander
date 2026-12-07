@@ -143,8 +143,8 @@ class agent {
                 continue;
             }
             // An image was asked for, the image search is there, but FredKI gave up without searching.
-            if (empty($answer['read']) && empty($answer['plan']) && $round < $maxrounds && !$imageretried
-                    && $this->image_not_searched($message, $reads)) {
+            $noplan = empty($answer['read']) && empty($answer['plan']);
+            if ($noplan && $round < $maxrounds && !$imageretried && $this->image_not_searched($message, $reads)) {
                 $imageretried = true;
                 $prompt .= "\n\n### Your previous answer\n" . $raw . "\n\nYou have not searched for an image yet, and " .
                     'the image search works. Put search_images in "read" now with 1-3 English words for the topic ' .
