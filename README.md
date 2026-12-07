@@ -23,8 +23,8 @@ Any other OpenAI compatible chat completions endpoint works as well.
   document, a few at a time, with a progress card. The open chat writes them itself; the cron takes
   over when the chat is closed.
 * Images: attach a JPG, PNG, GIF or WebP in the chat and FredKI® sets it as the course image or
-  shows it on the course page. Optionally FredKI® searches free licensed images on Openverse
-  (off by default; only the search words leave the site).
+  shows it on the course page. Optionally FredKI® searches free licensed images on Openverse,
+  or on Wikimedia Commons if Openverse is not reachable from the server (off by default; only the search words leave the site).
 * Reports and statistics: time spent per participant (estimated from the standard log), activity,
   views, completion and grades of a course; accounts, logins and the most active courses of the site.
 * Moodle looks up matching settings (site chat) or the course structure (course chat) before it
@@ -61,7 +61,7 @@ herself, and in a course chat it can only change that course.
 | add_activity (every installed activity type), add_block, rename_activity | write | site, course |
 | manage_activity (delete via recycle bin, move, duplicate) | write | site, course |
 | set_course_image, add_image (attached image or image search) | write | site, course |
-| search_images (Openverse, only if switched on) | read | site, course |
+| search_images (Openverse / Wikimedia Commons, only if switched on) | read | site, course |
 | get_activity_settings | read | site, course |
 | update_activity_setting (every setting of an activity, texts of pages and labels) | write | site, course |
 | add_quiz_questions, add_glossary_entries, add_book_chapters, add_forum_discussion | write | site, course |

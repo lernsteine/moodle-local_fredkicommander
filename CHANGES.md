@@ -1,5 +1,11 @@
 # Changes
 
+## 2.1.6 (2026-12-07)
+
+- Image search: if Openverse refuses the request or cannot be reached (Openverse blocks some data centres with
+  HTTP 403), FredKI® searches Wikimedia Commons instead. Only public domain, CC0, CC BY and CC BY-SA images are used;
+  the credit line names the author, the license and the file page as before. Only the search words are sent.
+
 ## 2.1.5 (2026-12-07)
 
 - Failed look-ups are shown in the chat with their reason (e.g. "Image search … – failed: HTTP 403" or "The URL is

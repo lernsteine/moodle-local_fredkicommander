@@ -305,7 +305,7 @@ class agent {
     }
 
     /**
-     * A step that puts an image ref ("openverse:..." or "attached") into HTML becomes an add_image step:
+     * A step that puts an image ref ("openverse:...", "wikimedia:..." or "attached") into HTML becomes an add_image step:
      * the image has to be stored in Moodle, a ref in HTML would show nothing.
      *
      * @param string $name tool
@@ -317,7 +317,8 @@ class agent {
             return [$name, $args];
         }
         foreach ($args as $value) {
-            if (!is_string($value) || !preg_match('~src\s*=\s*["\']?(openverse:[A-Za-z0-9_-]+|attached)~i', $value, $m)) {
+            $pattern = '~src\s*=\s*["\']?((?:openverse|wikimedia):[A-Za-z0-9_-]+|attached)~i';
+            if (!is_string($value) || !preg_match($pattern, $value, $m)) {
                 continue;
             }
             $new = ['image' => $m[1]];
@@ -535,11 +536,11 @@ Always answer with exactly one JSON object and nothing else:
   list, from search_images (for the course image with "free_only": true);
   pick the result whose title fits the course best. For "an image that fits the course" search with English words
   for the course topic (translate the course name). Never say the image search does not work unless search_images
-  returned an error; if nothing fits, search again with other words. Image refs ("attached", "openverse:...") only work as the
-  argument "image" of add_image or set_course_image, never inside HTML. To put an image into an existing text and
-  media area use add_image with its "cmid". To make an image smaller, bigger, centred or left/right use
-  set_image_size (the size is a display setting, like in the image dialogue of the editor; never say it is not
-  possible). Without an attached image and without search_images: do not
+  returned an error; if nothing fits, search again with other words. Image refs ("attached", "openverse:...",
+  "wikimedia:...") only work as the argument "image" of add_image or set_course_image, never inside HTML.
+  To put an image into an existing text and media area use add_image with its "cmid". To make an image smaller,
+  bigger, centred or left/right use set_image_size (the size is a display setting, like in the image dialogue of
+  the editor; never say it is not possible). Without an attached image and without search_images: do not
   create anything; ask the user to attach an image with the paper clip.
 - New activities go to the end of the section; if the user wants them at the top or "first", use "position": "top".
 - Delete, move or duplicate activities with manage_activity (one step each; cmid from course_overview). Never tell

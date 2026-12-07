@@ -44,8 +44,20 @@ class images {
     /** Licenses without the duty to name the author. */
     const FREE_LICENSES = ['cc0', 'pdm'];
 
+    /** Wikimedia Commons API (used if Openverse refuses or cannot be reached). */
+    const WIKIMEDIA = 'https://commons.wikimedia.org/w/api.php';
+
     /** @var array|null search results for tests: query => list of results as the API returns them */
     public static $testresults = null;
+
+    /** @var array|null Wikimedia results for tests: query => answer of the API */
+    public static $testwikimedia = null;
+
+    /** @var string|null tests: Openverse fails with this reason */
+    public static $testopenversefail = null;
+
+    /** @var string|null reason why Openverse failed in this request (then Wikimedia Commons is used) */
+    protected static $openversefailed = null;
 
     /**
      * Whether a file name is an image this plugin accepts.
@@ -115,58 +127,90 @@ class images {
     }
 
     /**
-     * Searches free images. Only the search words are sent to Openverse, no data of users.
+     * Searches free images on Openverse; if Openverse refuses or cannot be reached, on Wikimedia Commons.
+     * Only the search words are sent, no data of users.
      *
      * @param string $query search words (English works best)
      * @param bool $freeonly only images that can be used without naming the author (CC0, public domain)
      * @param int $count number of images
-     * @return array list of images [ref, title, creator, license, needs_credit, width, height, thumbnail]
+     * @return array list of images [ref, title, creator, license, needs_credit, width, height]
      */
     public static function search(string $query, bool $freeonly, int $count): array {
-        global $CFG, $SESSION;
+        global $SESSION;
         $query = trim(\core_text::substr($query, 0, 100));
         if ($query === '') {
             throw new moodle_exception('missingarg', 'local_fredkicommander', '', 'query');
         }
         $count = max(1, min(8, $count));
+        $images = null;
+        if (self::$openversefailed === null) {
+            try {
+                $images = self::search_openverse($query, $freeonly, $count);
+            } catch (moodle_exception $e) {
+                // Remember for this request: the next searches go straight to Wikimedia Commons.
+                self::$openversefailed = $e->a ?? $e->getMessage();
+            }
+        }
+        if ($images === null) {
+            try {
+                $images = self::search_wikimedia($query, $freeonly, $count);
+            } catch (moodle_exception $e) {
+                $reason = 'Openverse: ' . self::$openversefailed . '; Wikimedia Commons: ' . ($e->a ?? $e->getMessage());
+                throw new moodle_exception('imagesearchfailed', 'local_fredkicommander', '', $reason);
+            }
+        }
+        if (!isset($SESSION->local_fredkicommander_images) || !is_array($SESSION->local_fredkicommander_images)) {
+            $SESSION->local_fredkicommander_images = [];
+        }
+        $found = [];
+        foreach ($images as $ref => $image) {
+            $width = $image['width'];
+            $height = $image['height'];
+            unset($image['width'], $image['height']);
+            $SESSION->local_fredkicommander_images[$ref] = $image;
+            $found[] = ['ref' => $ref, 'title' => $image['title'], 'creator' => $image['creator'],
+                'license' => $image['license'], 'needs_credit' => $image['needs_credit'],
+                'width' => $width, 'height' => $height];
+        }
+        // Keep the session small.
+        $SESSION->local_fredkicommander_images = array_slice($SESSION->local_fredkicommander_images, -40, null, true);
+        return $found;
+    }
+
+    /**
+     * Forgets that Openverse failed (a new request starts with Openverse again; used by tests).
+     */
+    public static function reset_search(): void {
+        self::$openversefailed = null;
+        self::$testopenversefail = null;
+        self::$testwikimedia = null;
+    }
+
+    /**
+     * Searches Openverse.
+     *
+     * @param string $query
+     * @param bool $freeonly
+     * @param int $count
+     * @return array ref => image
+     */
+    protected static function search_openverse(string $query, bool $freeonly, int $count): array {
         $params = ['q' => $query, 'page_size' => $count, 'mature' => 'false'];
         if ($freeonly) {
             $params['license'] = implode(',', self::FREE_LICENSES);
         } else {
             $params['license_type'] = 'commercial,modification';
         }
+        if (self::$testopenversefail !== null) {
+            throw new moodle_exception('imagesearchfailed', 'local_fredkicommander', '', self::$testopenversefail);
+        }
         if (self::$testresults !== null) {
             $items = self::$testresults[$query] ?? [];
         } else {
-            require_once($CFG->libdir . '/filelib.php');
-            $curl = new \curl();
-            $curl->setHeader(['Accept: application/json']);
-            $curl->setopt(['CURLOPT_USERAGENT' => 'Moodle local_fredkicommander', 'CURLOPT_TIMEOUT' => 20,
-                'CURLOPT_CONNECTTIMEOUT' => 10]);
-            $body = $curl->get(self::OPENVERSE, $params);
-            $info = $curl->get_info();
-            if ($curl->get_errno() || (int)($info['http_code'] ?? 0) !== 200) {
-                $code = (int)($info['http_code'] ?? 0);
-                $error = trim((string)$curl->error);
-                if ($error !== '') {
-                    // Includes "The URL is blocked." from the Moodle HTTP security settings (no HTTP code then).
-                    $reason = $error;
-                } else if ($code) {
-                    $detail = json_decode((string)$body, true);
-                    $detail = is_array($detail) ? (string)($detail['detail'] ?? '') : '';
-                    $reason = 'HTTP ' . $code . ($detail !== '' ? ': ' . shorten_text(clean_param($detail, PARAM_TEXT), 120) : '');
-                } else {
-                    $reason = 'no connection';
-                }
-                throw new moodle_exception('imagesearchfailed', 'local_fredkicommander', '', $reason);
-            }
-            $data = json_decode((string)$body, true);
+            $data = self::get_json(self::OPENVERSE, $params);
             $items = is_array($data['results'] ?? null) ? $data['results'] : [];
         }
-        if (!isset($SESSION->local_fredkicommander_images) || !is_array($SESSION->local_fredkicommander_images)) {
-            $SESSION->local_fredkicommander_images = [];
-        }
-        $found = [];
+        $images = [];
         foreach (array_slice($items, 0, $count) as $item) {
             if (empty($item['id']) || empty($item['url'])) {
                 continue;
@@ -174,7 +218,7 @@ class images {
             $ref = 'openverse:' . clean_param((string)$item['id'], PARAM_ALPHANUMEXT);
             $license = strtolower((string)($item['license'] ?? ''));
             $version = clean_param((string)($item['license_version'] ?? ''), PARAM_TEXT);
-            $image = [
+            $images[$ref] = [
                 'url' => (string)$item['url'],
                 'title' => shorten_text(clean_param((string)($item['title'] ?? ''), PARAM_TEXT), 120),
                 'creator' => shorten_text(clean_param((string)($item['creator'] ?? ''), PARAM_TEXT), 80),
@@ -182,15 +226,121 @@ class images {
                 'licenseurl' => clean_param((string)($item['license_url'] ?? ''), PARAM_URL),
                 'source' => clean_param((string)($item['foreign_landing_url'] ?? ''), PARAM_URL),
                 'needs_credit' => !in_array($license, self::FREE_LICENSES, true),
+                'width' => (int)($item['width'] ?? 0),
+                'height' => (int)($item['height'] ?? 0),
             ];
-            $SESSION->local_fredkicommander_images[$ref] = $image;
-            $found[] = ['ref' => $ref, 'title' => $image['title'], 'creator' => $image['creator'],
-                'license' => $image['license'], 'needs_credit' => $image['needs_credit'],
-                'width' => (int)($item['width'] ?? 0), 'height' => (int)($item['height'] ?? 0)];
         }
-        // Keep the session small.
-        $SESSION->local_fredkicommander_images = array_slice($SESSION->local_fredkicommander_images, -40, null, true);
-        return $found;
+        return $images;
+    }
+
+    /**
+     * Searches Wikimedia Commons (free licensed files only: public domain, CC0, CC BY, CC BY-SA).
+     *
+     * @param string $query
+     * @param bool $freeonly
+     * @param int $count
+     * @return array ref => image
+     */
+    protected static function search_wikimedia(string $query, bool $freeonly, int $count): array {
+        $params = [
+            'action' => 'query',
+            'format' => 'json',
+            'formatversion' => 2,
+            'generator' => 'search',
+            'gsrsearch' => $query . ' filetype:bitmap',
+            'gsrnamespace' => 6,
+            'gsrlimit' => min(30, $count * 4),
+            'prop' => 'imageinfo',
+            'iiprop' => 'url|size|mime|extmetadata',
+            'iiurlwidth' => 1600,
+            'iiextmetadatafilter' => 'License|LicenseShortName|LicenseUrl|Artist|ObjectName',
+        ];
+        if (self::$testwikimedia !== null) {
+            $data = self::$testwikimedia[$query] ?? [];
+        } else {
+            $data = self::get_json(self::WIKIMEDIA, $params);
+        }
+        $pages = is_array($data['query']['pages'] ?? null) ? $data['query']['pages'] : [];
+        usort($pages, function ($a, $b) {
+            return ($a['index'] ?? 0) <=> ($b['index'] ?? 0);
+        });
+        $images = [];
+        foreach ($pages as $page) {
+            $info = $page['imageinfo'][0] ?? null;
+            if (!$info || empty($page['pageid']) || !in_array($info['mime'] ?? '', ['image/jpeg', 'image/png'], true)) {
+                continue;
+            }
+            $meta = $info['extmetadata'] ?? [];
+            $value = function ($key) use ($meta) {
+                return trim(html_entity_decode(strip_tags((string)($meta[$key]['value'] ?? '')), ENT_QUOTES, 'UTF-8'));
+            };
+            $license = strtolower($value('License'));
+            $free = $license === 'cc0' || strpos($license, 'pd') === 0;
+            $attribution = (bool)preg_match('~^cc-by(-sa)?-[0-9.]+~', $license);
+            if (!$free && ($freeonly || !$attribution)) {
+                continue; // Other licenses (GFDL, NC, ND, unclear) are left out.
+            }
+            $title = $value('ObjectName') ?: preg_replace('~^File:|\.[a-z0-9]+$~i', '', (string)($page['title'] ?? ''));
+            $ref = 'wikimedia:' . (int)$page['pageid'];
+            $images[$ref] = [
+                'url' => (string)($info['thumburl'] ?? $info['url'] ?? ''),
+                'title' => shorten_text(clean_param($title, PARAM_TEXT), 120),
+                'creator' => shorten_text(clean_param($value('Artist'), PARAM_TEXT), 80),
+                'license' => clean_param($value('LicenseShortName') ?: strtoupper($license), PARAM_TEXT),
+                'licenseurl' => clean_param($value('LicenseUrl'), PARAM_URL),
+                'source' => clean_param((string)($info['descriptionurl'] ?? ''), PARAM_URL),
+                'needs_credit' => !$free,
+                'width' => (int)($info['width'] ?? 0),
+                'height' => (int)($info['height'] ?? 0),
+            ];
+            if (count($images) >= $count) {
+                break;
+            }
+        }
+        return $images;
+    }
+
+    /**
+     * GET request for JSON through Moodle's curl (with its security checks).
+     *
+     * @param string $url
+     * @param array $params
+     * @return array decoded answer
+     */
+    protected static function get_json(string $url, array $params): array {
+        global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
+        $curl = new \curl();
+        $curl->setHeader(['Accept: application/json']);
+        $curl->setopt(['CURLOPT_USERAGENT' => self::useragent(), 'CURLOPT_TIMEOUT' => 20, 'CURLOPT_CONNECTTIMEOUT' => 10]);
+        $body = $curl->get($url, $params);
+        $info = $curl->get_info();
+        if ($curl->get_errno() || (int)($info['http_code'] ?? 0) !== 200) {
+            $code = (int)($info['http_code'] ?? 0);
+            $error = trim((string)$curl->error);
+            if ($error !== '') {
+                // Includes "The URL is blocked." from the Moodle HTTP security settings (no HTTP code then).
+                $reason = $error;
+            } else if ($code) {
+                $detail = json_decode((string)$body, true);
+                $detail = is_array($detail) ? (string)($detail['detail'] ?? '') : '';
+                $reason = 'HTTP ' . $code . ($detail !== '' ? ': ' . shorten_text(clean_param($detail, PARAM_TEXT), 120) : '');
+            } else {
+                $reason = 'no connection';
+            }
+            throw new moodle_exception('imagesearchfailed', 'local_fredkicommander', '', $reason);
+        }
+        $data = json_decode((string)$body, true);
+        return is_array($data) ? $data : [];
+    }
+
+    /**
+     * User agent for requests to the image services (Wikimedia asks for a name and a contact address).
+     *
+     * @return string
+     */
+    protected static function useragent(): string {
+        return 'Moodle-local_fredkicommander (https://github.com/lernsteine/moodle-local_fredkicommander)';
     }
 
     /**
@@ -254,7 +404,7 @@ class images {
         }
         require_once($CFG->libdir . '/filelib.php');
         $curl = new \curl();
-        $curl->setopt(['CURLOPT_USERAGENT' => 'Moodle local_fredkicommander', 'CURLOPT_TIMEOUT' => 30,
+        $curl->setopt(['CURLOPT_USERAGENT' => self::useragent(), 'CURLOPT_TIMEOUT' => 30,
             'CURLOPT_CONNECTTIMEOUT' => 10, 'CURLOPT_MAXFILESIZE' => self::MAXBYTES]);
         $content = $curl->get($url);
         $info = $curl->get_info();

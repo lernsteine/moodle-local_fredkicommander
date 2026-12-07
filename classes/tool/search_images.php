@@ -32,9 +32,10 @@ class search_images extends base {
      * @return string
      */
     public function description(): string {
-        return 'Search free licensed images (Openverse) for a course. query = 1-4 English words describing the ' .
-            'picture (e.g. "economics market", "classroom books"), never names of people. free_only = true for a ' .
-            'course image (only images without credit duty). Returns images with "ref" for set_course_image or add_image.';
+        return 'Search free licensed images (Openverse, else Wikimedia Commons) for a course. query = 1-4 English ' .
+            'words describing the picture (e.g. "economics market", "classroom books"), never names of people. ' .
+            'free_only = true for a course image (only images without credit duty). Returns images with "ref" for ' .
+            'set_course_image or add_image.';
     }
 
     /**

@@ -36,6 +36,7 @@ final class images_test extends \advanced_testcase {
      */
     protected function tearDown(): void {
         images::$testresults = null;
+        images::reset_search();
         parent::tearDown();
     }
 
@@ -319,5 +320,46 @@ final class images_test extends \advanced_testcase {
         $empty = $this->getDataGenerator()->create_module('label', ['course' => $course->id, 'intro' => '<p>Text</p>']);
         $none = plan::execute($chat, [['tool' => 'set_image_size', 'args' => ['cmid' => $empty->cmid, 'width' => '200']]]);
         $this->assertFalse($none[0]['ok']);
+    }
+
+    /**
+     * If Openverse refuses (e.g. HTTP 403 for a data centre), the search uses Wikimedia Commons.
+     */
+    public function test_wikimedia_fallback(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('imagesearch', 1, 'local_fredkicommander');
+        images::reset_search();
+        images::$testresults = [];
+        images::$testopenversefail = 'HTTP 403';
+        $info = function (string $license, string $short, string $mime = 'image/jpeg'): array {
+            return [[
+                'url' => 'https://upload.example.org/x.jpg', 'thumburl' => 'https://upload.example.org/x-1600.jpg',
+                'descriptionurl' => 'https://commons.example.org/File:x.jpg', 'mime' => $mime,
+                'width' => 2000, 'height' => 1500,
+                'extmetadata' => [
+                    'License' => ['value' => $license], 'LicenseShortName' => ['value' => $short],
+                    'Artist' => ['value' => '<a href="https://example.org">Ana</a>'],
+                    'ObjectName' => ['value' => 'Market place'],
+                ],
+            ]];
+        };
+        images::$testwikimedia = ['market' => ['query' => ['pages' => [
+            ['pageid' => 12, 'index' => 2, 'title' => 'File:Coins.jpg', 'imageinfo' => $info('cc0', 'CC0')],
+            ['pageid' => 11, 'index' => 1, 'title' => 'File:Market.jpg', 'imageinfo' => $info('cc-by-sa-4.0', 'CC BY-SA 4.0')],
+            ['pageid' => 13, 'index' => 3, 'title' => 'File:Gfdl.jpg', 'imageinfo' => $info('gfdl', 'GFDL')],
+            ['pageid' => 14, 'index' => 4, 'title' => 'File:Map.svg', 'imageinfo' => $info('cc0', 'CC0', 'image/svg+xml')],
+        ]]]];
+        $found = images::search('market', false, 5);
+        $this->assertEquals(['wikimedia:11', 'wikimedia:12'], array_column($found, 'ref'));
+        $this->assertTrue($found[0]['needs_credit']);
+        $this->assertEquals('Ana', $found[0]['creator']);
+        $this->assertEquals('CC BY-SA 4.0', $found[0]['license']);
+        $this->assertFalse($found[1]['needs_credit']);
+        $this->assertStringContainsString('Market place', images::describe('wikimedia:11')['credit']);
+        // Only free images for the course image.
+        $this->assertEquals(['wikimedia:12'], array_column(images::search('market', true, 5), 'ref'));
+        // Nothing found on Wikimedia Commons either: an empty list, no error.
+        $this->assertEquals([], images::search('nothing', false, 5));
     }
 }

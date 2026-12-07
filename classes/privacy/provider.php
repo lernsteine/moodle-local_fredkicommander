@@ -71,6 +71,9 @@ class provider implements
         $collection->add_external_location_link('openverse', [
             'query' => 'privacy:metadata:openverse:query',
         ], 'privacy:metadata:openverse');
+        $collection->add_external_location_link('wikimedia', [
+            'query' => 'privacy:metadata:wikimedia:query',
+        ], 'privacy:metadata:wikimedia');
         return $collection;
     }
 
