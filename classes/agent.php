@@ -208,8 +208,8 @@ class agent {
                             $what = s($name);
                         }
                     }
-                    $reads[] = get_string('lookupfailed', 'local_fredkicommander',
-                        ['what' => $what, 'reason' => shorten_text(clean_param($e->getMessage(), PARAM_TEXT), 160)]);
+                    $reason = shorten_text(clean_param($e->getMessage(), PARAM_TEXT), 160);
+                    $reads[] = get_string('lookupfailed', 'local_fredkicommander', ['what' => $what, 'reason' => $reason]);
                 }
             }
             $prompt .= "\n\n### Your previous answer\n" . $raw .
