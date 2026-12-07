@@ -178,6 +178,13 @@ if ($hassiteconfig) {
         1
     ));
 
+    $settings->add(new admin_setting_configcheckbox(
+        'local_fredkicommander/imagesearch',
+        get_string('imagesearch', 'local_fredkicommander'),
+        get_string('imagesearch_desc', 'local_fredkicommander'),
+        0
+    ));
+
     $settings->add(new admin_setting_configtextarea(
         'local_fredkicommander/blockedsettings',
         get_string('blockedsettings', 'local_fredkicommander'),

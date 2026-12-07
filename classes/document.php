@@ -49,7 +49,12 @@ class document {
     public static function extract(string $path, string $filename): string {
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         if (!in_array($extension, self::EXTENSIONS, true)) {
-            throw new moodle_exception('documenttype', 'local_fredkicommander', '', implode(', ', self::EXTENSIONS));
+            throw new moodle_exception(
+                'documenttype',
+                'local_fredkicommander',
+                '',
+                implode(', ', array_merge(self::EXTENSIONS, images::EXTENSIONS))
+            );
         }
         if (!is_readable($path) || filesize($path) > self::MAXBYTES) {
             throw new moodle_exception('documenttoolarge', 'local_fredkicommander', '', display_size(self::MAXBYTES));

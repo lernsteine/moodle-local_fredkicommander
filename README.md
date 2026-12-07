@@ -22,6 +22,9 @@ Any other OpenAI compatible chat completions endpoint works as well.
   labels. Attach a PDF, Word, PowerPoint, OpenDocument or text file and FredKI® writes them from the
   document, a few at a time, with a progress card. The open chat writes them itself; the cron takes
   over when the chat is closed.
+* Images: attach a JPG, PNG, GIF or WebP in the chat and FredKI® sets it as the course image or
+  shows it on the course page. Optionally FredKI® searches free licensed images on Openverse
+  (off by default; only the search words leave the site).
 * Reports and statistics: time spent per participant (estimated from the standard log), activity,
   views, completion and grades of a course; accounts, logins and the most active courses of the site.
 * Moodle looks up matching settings (site chat) or the course structure (course chat) before it
@@ -35,7 +38,8 @@ Any other OpenAI compatible chat completions endpoint works as well.
 3. Read requests (search settings, course structure, find users …) run at once with the user's
    rights, and the results go back to FredKI®.
 4. The plan is checked step by step against the rights of the user and carried out. Execution
-   stops at the first error. Every step runs in a database transaction and is logged together with
+   stops at the first error. Every step (except deleting and duplicating, which use Moodle's own
+   backup) runs in a database transaction and is logged together with
    the data needed to undo it.
 
 FredKI® never gets a Moodle token or account. It cannot do anything the logged-in user could not do
@@ -55,6 +59,9 @@ herself, and in a course chat it can only change that course.
 | create_category, create_course | write | site |
 | update_course, add_section, update_section | write | site, course |
 | add_activity (every installed activity type), add_block, rename_activity | write | site, course |
+| manage_activity (delete via recycle bin, move, duplicate) | write | site, course |
+| set_course_image, add_image (attached image or image search) | write | site, course |
+| search_images (Openverse, only if switched on) | read | site, course |
 | get_activity_settings | read | site, course |
 | update_activity_setting (every setting of an activity, texts of pages and labels) | write | site, course |
 | add_quiz_questions, add_glossary_entries, add_book_chapters, add_forum_discussion | write | site, course |

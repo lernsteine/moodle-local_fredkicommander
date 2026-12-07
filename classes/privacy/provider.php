@@ -67,6 +67,10 @@ class provider implements
             'moodledata' => 'privacy:metadata:fredki:moodledata',
             'document' => 'privacy:metadata:fredki:document',
         ], 'privacy:metadata:fredki');
+        $collection->add_subsystem_link('core_files', [], 'privacy:metadata:chatimage');
+        $collection->add_external_location_link('openverse', [
+            'query' => 'privacy:metadata:openverse:query',
+        ], 'privacy:metadata:openverse');
         return $collection;
     }
 
@@ -89,6 +93,11 @@ class provider implements
         $contextlist->add_from_sql(
             'SELECT DISTINCT contextid FROM {local_fredkicommander_job} WHERE userid = :userid',
             ['userid' => $userid]
+        );
+        $contextlist->add_from_sql(
+            "SELECT DISTINCT contextid FROM {files}
+              WHERE component = 'local_fredkicommander' AND filearea = :area AND userid = :userid",
+            ['area' => \local_fredkicommander\images::AREA, 'userid' => $userid]
         );
         return $contextlist;
     }
@@ -113,6 +122,12 @@ class provider implements
             'userid',
             'SELECT userid FROM {local_fredkicommander_job} WHERE contextid = :contextid',
             ['contextid' => $userlist->get_context()->id]
+        );
+        $userlist->add_from_sql(
+            'userid',
+            "SELECT userid FROM {files}
+              WHERE component = 'local_fredkicommander' AND filearea = :area AND contextid = :contextid",
+            ['area' => \local_fredkicommander\images::AREA, 'contextid' => $userlist->get_context()->id]
         );
     }
 
@@ -141,6 +156,14 @@ class provider implements
                 $jobs[] = ['cmid' => $r->cmid, 'total' => $r->total, 'done' => $r->done, 'status' => $r->status,
                     'focus' => $r->focus, 'document' => $r->document, 'timecreated' => transform::datetime($r->timecreated)];
             }
+            if ($context->contextlevel == CONTEXT_USER && $context->instanceid == $userid) {
+                writer::with_context($context)->export_area_files(
+                    [get_string('pluginname', 'local_fredkicommander')],
+                    'local_fredkicommander',
+                    \local_fredkicommander\images::AREA,
+                    0
+                );
+            }
             if (!$data && !$chats && !$jobs) {
                 continue;
             }
@@ -161,6 +184,7 @@ class provider implements
         $DB->delete_records('local_fredkicommander_log', ['contextid' => $context->id]);
         $DB->delete_records('local_fredkicommander_conv', ['contextid' => $context->id]);
         $DB->delete_records('local_fredkicommander_job', ['contextid' => $context->id]);
+        get_file_storage()->delete_area_files($context->id, 'local_fredkicommander', \local_fredkicommander\images::AREA);
     }
 
     /**
@@ -175,6 +199,9 @@ class provider implements
             $DB->delete_records('local_fredkicommander_log', ['userid' => $userid, 'contextid' => $context->id]);
             $DB->delete_records('local_fredkicommander_conv', ['userid' => $userid, 'contextid' => $context->id]);
             $DB->delete_records('local_fredkicommander_job', ['userid' => $userid, 'contextid' => $context->id]);
+            if ($context->contextlevel == CONTEXT_USER && $context->instanceid == $userid) {
+                get_file_storage()->delete_area_files($context->id, 'local_fredkicommander', \local_fredkicommander\images::AREA);
+            }
         }
     }
 
@@ -191,5 +218,8 @@ class provider implements
         $DB->delete_records_select('local_fredkicommander_log', "contextid = :contextid AND userid $insql", $params);
         $DB->delete_records_select('local_fredkicommander_conv', "contextid = :contextid AND userid $insql", $params);
         $DB->delete_records_select('local_fredkicommander_job', "contextid = :contextid AND userid $insql", $params);
+        if ($context->contextlevel == CONTEXT_USER && in_array($context->instanceid, $userlist->get_userids())) {
+            get_file_storage()->delete_area_files($context->id, 'local_fredkicommander', \local_fredkicommander\images::AREA);
+        }
     }
 }

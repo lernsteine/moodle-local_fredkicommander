@@ -99,10 +99,14 @@ class plan {
                     throw new moodle_exception('readonlyhere', 'local_fredkicommander', '', s($name));
                 }
                 $clean = $tool->clean_args($args);
-                $transaction = $DB->start_delegated_transaction();
+                if ($tool->transactional($clean)) {
+                    $transaction = $DB->start_delegated_transaction();
+                }
                 $out = $tool->run($clean);
                 $item['logid'] = logger::add($chat, $name, $clean, (string)$out['summary'], $out['undo'] ?? null);
-                $transaction->allow_commit();
+                if ($transaction) {
+                    $transaction->allow_commit();
+                }
                 $done[$index] = $out['result'] ?? [];
                 $item['ok'] = true;
                 $item['summary'] = (string)$out['summary'];

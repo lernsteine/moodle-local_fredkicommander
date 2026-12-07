@@ -310,6 +310,82 @@ abstract class base {
     }
 
     /**
+     * Whether the tool runs inside a database transaction. Tools that use Moodle's backup and restore
+     * (duplicate, recycle bin) manage their own transactions and return false.
+     *
+     * @param array $args cleaned arguments
+     * @return bool
+     */
+    public function transactional(array $args): bool {
+        return true;
+    }
+
+    /**
+     * Moves a course module within its course: to the top or the end of a section, or before another module.
+     *
+     * @param \stdClass $course
+     * @param int $cmid module to move
+     * @param int $sectionnum target section number
+     * @param string $position "top" or "bottom" (used when $beforecmid is 0)
+     * @param int $beforecmid module to put it before (0 = use $position)
+     */
+    protected function place_module(
+        \stdClass $course,
+        int $cmid,
+        int $sectionnum,
+        string $position = 'bottom',
+        int $beforecmid = 0
+    ): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $section = $DB->get_record('course_sections', ['course' => $course->id, 'section' => $sectionnum]);
+        if (!$section) {
+            throw new moodle_exception('sectionnotfound', 'local_fredkicommander', '', $sectionnum);
+        }
+        $cm = get_coursemodule_from_id('', $cmid, $course->id, false, MUST_EXIST);
+        $before = null;
+        if ($beforecmid && $beforecmid != $cmid) {
+            $other = get_coursemodule_from_id('', $beforecmid, $course->id, false, IGNORE_MISSING);
+            if ($other && (int)$other->section === (int)$section->id) {
+                $before = $other;
+            }
+        } else if ($position === 'top') {
+            foreach (array_filter(explode(',', (string)$section->sequence)) as $id) {
+                if ((int)$id !== (int)$cm->id) {
+                    $before = (object)['id' => (int)$id];
+                }
+                break;
+            }
+        }
+        if (!$before && (int)$cm->section === (int)$section->id) {
+            $sequence = array_values(array_filter(explode(',', (string)$section->sequence)));
+            if ($position !== 'top' && end($sequence) == $cm->id) {
+                return; // Already at the end.
+            }
+            if ($position === 'top' && reset($sequence) == $cm->id) {
+                return; // Already at the top.
+            }
+        }
+        moveto_module($cm, $section, $before);
+    }
+
+    /**
+     * Where a course module is now: its section number and the module after it (0 = it is the last one).
+     *
+     * @param int $cmid
+     * @return array ['section' => int, 'beforecmid' => int]
+     */
+    protected function module_position(int $cmid): array {
+        global $DB;
+        $cm = get_coursemodule_from_id('', $cmid, 0, false, MUST_EXIST);
+        $section = $DB->get_record('course_sections', ['id' => $cm->section], '*', MUST_EXIST);
+        $sequence = array_values(array_filter(explode(',', (string)$section->sequence)));
+        $index = array_search((string)$cm->id, $sequence, true);
+        $next = ($index !== false && isset($sequence[$index + 1])) ? (int)$sequence[$index + 1] : 0;
+        return ['section' => (int)$section->section, 'beforecmid' => $next];
+    }
+
+    /**
      * Shortens text for previews.
      *
      * @param string|null $text

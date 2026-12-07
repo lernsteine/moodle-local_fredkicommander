@@ -37,7 +37,9 @@ class add_activity extends base {
         return 'Add an activity or resource to a course section. type "label" = text and media area on the course page ' .
             '(content = HTML), "page" = page with HTML content, "url" = link (url required), "forum", "assign" ' .
             '(duedate optional). Other types with Moodle defaults: ' . implode(', ', self::generic_types()) . '. ' .
-            'content = description. The result contains the course module id ("$N.cmid").';
+            'content = description. position "top" puts it at the top of the section (default: at the end). ' .
+            'Never put placeholders (example URLs, "insert image here") into content. ' .
+            'The result contains the course module id ("$N.cmid").';
     }
 
     /**
@@ -54,6 +56,7 @@ class add_activity extends base {
             'url' => [PARAM_URL, false, 'web address for type url'],
             'visible' => [PARAM_BOOL, false, '1 = visible (default), 0 = hidden'],
             'duedate' => [PARAM_TEXT, false, 'due date for assign, YYYY-MM-DD or YYYY-MM-DD HH:MM'],
+            'position' => [PARAM_ALPHA, false, '"top" = first item of the section, "bottom" = last (default)'],
         ];
     }
 
@@ -238,14 +241,28 @@ class add_activity extends base {
             $info->assignsubmission_file_filetypes = '';
             $info->assignfeedback_comments_enabled = 1;
         }
-            $result = create_module($info);
-            return [
+        $result = create_module($info);
+        $this->position($course, (int)$result->coursemodule, $args);
+        return [
             'result' => ['cmid' => (int)$result->coursemodule, 'courseid' => (int)$course->id],
             'summary' => get_string('done_add_activity', 'local_fredkicommander', (object)[
                 'type' => get_string('modulename', 'mod_' . $args['type']),
                 'name' => $args['name'] ?? '', 'course' => format_string($course->fullname)]),
             'undo' => ['cmid' => (int)$result->coursemodule],
-            ];
+        ];
+    }
+
+    /**
+     * Puts a new module at the top of its section if asked for.
+     *
+     * @param \stdClass $course
+     * @param int $cmid
+     * @param array $args
+     */
+    protected function position(\stdClass $course, int $cmid, array $args): void {
+        if (($args['position'] ?? '') === 'top') {
+            $this->place_module($course, $cmid, (int)$args['section'], 'top');
+        }
     }
 
     /**
@@ -267,6 +284,7 @@ class add_activity extends base {
             'visible' => $args['visible'] ?? 1,
         ];
         $instance = $generator->create_instance($record, ['section' => $args['section']]);
+        $this->position($course, (int)$instance->cmid, $args);
         return [
             'result' => ['cmid' => (int)$instance->cmid, 'courseid' => (int)$course->id],
             'summary' => get_string('done_add_activity', 'local_fredkicommander', (object)[

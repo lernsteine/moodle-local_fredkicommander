@@ -16,6 +16,7 @@
 
 /**
  * Upload of a document for the chat: returns its text as JSON, the file itself is not kept.
+ * Images (for the course image or an image on the course page) are kept in the user's own file area instead.
  *
  * @package    local_fredkicommander
  * @copyright  2026 LERNSTEINE® Ralf Hagemeister
@@ -51,6 +52,12 @@ try {
         throw new moodle_exception('documentupload', 'local_fredkicommander');
     }
     $name = clean_param((string)$file['name'], PARAM_FILE);
+    if (\local_fredkicommander\images::is_image($name)) {
+        \local_fredkicommander\images::store_upload($file['tmp_name'], $name);
+        echo json_encode(['name' => $name, 'text' => '', 'chars' => 0, 'shortened' => false,
+            'info' => get_string('imageattached', 'local_fredkicommander'), 'image' => true], JSON_UNESCAPED_UNICODE);
+        die;
+    }
     \core_php_time_limit::raise(120);
     $text = \local_fredkicommander\document::extract($file['tmp_name'], $name);
     [$text, $shortened] = \local_fredkicommander\document::limit($text);

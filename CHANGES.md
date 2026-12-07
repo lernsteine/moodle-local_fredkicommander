@@ -1,5 +1,21 @@
 # Changes
 
+## 2.1.0 (2026-12-07)
+
+- New tool manage_activity: delete, move or duplicate activities and resources. Deleted activities go to the recycle
+  bin (if it is on) and can be brought back with "undo".
+- New tool set_course_image: sets the course image (overview, dashboard, course lists).
+- New tool add_image: shows an image on the course page, by default at the top of the general section, with a credit
+  line where the license asks for one.
+- Images can be attached in the chat (JPG, PNG, GIF, WebP) and used for both tools.
+- Optional image search (new setting "Image search (Openverse)", off by default): FredKI® finds free licensed images
+  with search_images. Only the search words are sent to Openverse; for the course image only CC0/public domain images
+  are used.
+- add_activity: "position": "top" puts a new activity at the top of its section.
+- No more placeholders: steps with example addresses or "insert URL here" are not carried out, FredKI® is asked once
+  more and says plainly what it cannot do instead of reporting "done".
+- course_overview shows the name of the current course image.
+
 ## 2.0.1 (2026-12-04)
 
 - list_courses gives the number of participants of every course and sorts by it ("sort": participants), so questions

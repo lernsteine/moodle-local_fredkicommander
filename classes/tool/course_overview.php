@@ -125,6 +125,7 @@ class course_overview extends base {
             'startdate' => $course->startdate ? userdate($course->startdate, '%Y-%m-%d') : '',
             'enddate' => $course->enddate ? userdate($course->enddate, '%Y-%m-%d') : '',
             'summary' => shorten_text(strip_tags((string)$course->summary), 300),
+            'course_image' => $this->course_image($context),
             'participants' => count_enrolled_users($context),
             'sections' => $sections,
             'blocks' => $blocks,
@@ -133,5 +134,16 @@ class course_overview extends base {
                 groups_get_all_groups($course->id)
             )),
         ], 'summary' => '', 'undo' => null];
+    }
+
+    /**
+     * Name of the current course image (empty = none).
+     *
+     * @param \context_course $context
+     * @return string
+     */
+    protected function course_image(\context_course $context): string {
+        $files = get_file_storage()->get_area_files($context->id, 'course', 'overviewfiles', 0, 'id', false);
+        return $files ? reset($files)->get_filename() : '';
     }
 }
