@@ -146,7 +146,18 @@ class images {
             $body = $curl->get(self::OPENVERSE, $params);
             $info = $curl->get_info();
             if ($curl->get_errno() || (int)($info['http_code'] ?? 0) !== 200) {
-                $reason = $curl->get_errno() ? $curl->error : (int)($info['http_code'] ?? 0);
+                $code = (int)($info['http_code'] ?? 0);
+                $error = trim((string)$curl->error);
+                if ($error !== '') {
+                    // Includes "The URL is blocked." from the Moodle HTTP security settings (no HTTP code then).
+                    $reason = $error;
+                } else if ($code) {
+                    $detail = json_decode((string)$body, true);
+                    $detail = is_array($detail) ? (string)($detail['detail'] ?? '') : '';
+                    $reason = 'HTTP ' . $code . ($detail !== '' ? ': ' . shorten_text(clean_param($detail, PARAM_TEXT), 120) : '');
+                } else {
+                    $reason = 'no connection';
+                }
                 throw new moodle_exception('imagesearchfailed', 'local_fredkicommander', '', $reason);
             }
             $data = json_decode((string)$body, true);

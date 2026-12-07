@@ -188,6 +188,7 @@ class agent {
             foreach (array_slice($answer['read'], 0, 8) as $request) {
                 $name = (string)($request['tool'] ?? '');
                 $args = is_array($request['args'] ?? null) ? $request['args'] : [];
+                $tool = null;
                 try {
                     $tool = registry::get($this->chat, $name);
                     if ($tool->is_write()) {
@@ -198,6 +199,17 @@ class agent {
                     $reads[] = $tool->preview($tool->clean_args($args));
                 } catch (\Throwable $e) {
                     $results[] = ['tool' => $name, 'args' => $args, 'error' => $e->getMessage()];
+                    // Show failed look-ups too, with the reason, so the user sees what went wrong.
+                    $what = s($name);
+                    if ($tool) {
+                        try {
+                            $what = $tool->preview($tool->clean_args($args));
+                        } catch (\Throwable $ignored) {
+                            $what = s($name);
+                        }
+                    }
+                    $reads[] = get_string('lookupfailed', 'local_fredkicommander',
+                        ['what' => $what, 'reason' => shorten_text(clean_param($e->getMessage(), PARAM_TEXT), 160)]);
                 }
             }
             $prompt .= "\n\n### Your previous answer\n" . $raw .

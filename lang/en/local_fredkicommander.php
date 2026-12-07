@@ -164,6 +164,7 @@ $string['kindquestions'] = 'quiz questions';
 $string['loginfo'] = 'All changes made with FredKI® Commander. Changes can be undone as long as nothing depends on them.';
 $string['logpage'] = 'Change log';
 $string['lookedup'] = 'Looked up:';
+$string['lookupfailed'] = '{$a->what} – failed: {$a->reason}';
 $string['maxrounds'] = 'Look-up rounds';
 $string['maxrounds_desc'] = 'How many times FredKI® may look something up in Moodle before answering one instruction (1–10).';
 $string['missingarg'] = 'Missing value: {$a}';

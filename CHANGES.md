@@ -1,5 +1,11 @@
 # Changes
 
+## 2.1.5 (2026-12-07)
+
+- Failed look-ups are shown in the chat with their reason (e.g. "Image search … – failed: HTTP 403" or "The URL is
+  blocked."), so a blocked or unreachable image search can be told apart from FredKI® not searching at all.
+- The image search error names the cause: the cURL/Moodle message, or the HTTP code with Openverse's explanation.
+
 ## 2.1.4 (2026-12-07)
 
 - An image "that fits the course": if FredKI® answers without searching although the image search is on, it is asked
