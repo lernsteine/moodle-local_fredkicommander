@@ -1,5 +1,11 @@
 # Changes
 
+## 2.1.3 (2026-12-07)
+
+- New tool set_image_size: changes the displayed size (pixels or percent) and alignment of images in text and media
+  areas, pages and descriptions, like the size fields of the image dialogue in the editor. Undo restores the text.
+- add_image: optional "width".
+
 ## 2.1.2 (2026-12-07)
 
 - The chat builds the course: an image "in the course" goes onto the course page (top of the general section), not

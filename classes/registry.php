@@ -49,6 +49,7 @@ class registry {
         tool\search_images::class,
         tool\add_image::class,
         tool\set_course_image::class,
+        tool\set_image_size::class,
         tool\add_block::class,
         tool\find_users::class,
         tool\create_user::class,

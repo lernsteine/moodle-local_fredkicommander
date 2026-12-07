@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_fredkicommander';
-$plugin->version   = 2026121302;
+$plugin->version   = 2026121303;
 $plugin->requires  = 2024100700; // Moodle 4.5.
 $plugin->supported = [405, 503];
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '2.1.2';
+$plugin->release   = '2.1.3';

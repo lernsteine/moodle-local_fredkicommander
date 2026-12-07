@@ -28,6 +28,7 @@ namespace local_fredkicommander;
  * @covers     \local_fredkicommander\tool\set_course_image
  * @covers     \local_fredkicommander\tool\add_image
  * @covers     \local_fredkicommander\tool\search_images
+ * @covers     \local_fredkicommander\tool\set_image_size
  */
 final class images_test extends \advanced_testcase {
     /**
@@ -283,5 +284,37 @@ final class images_test extends \advanced_testcase {
             'position' => 'top']]], $moved);
         $this->assertEquals($plan, agent::course_image_guard($plan, 'mach ein Schaf zum Kursbild'));
         $this->assertEquals($plan, agent::course_image_guard($plan, 'set a sheep as course image'));
+    }
+
+    /**
+     * The displayed size of images can be changed and undone.
+     */
+    public function test_set_image_size(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback(); // The last step fails and rolls back its own transaction.
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $intro = '<p>Schaf</p><img src="@@PLUGINFILE@@/a.png" alt="A" style="width: 100%; height: auto;">' .
+            '<img src="@@PLUGINFILE@@/b.png" alt="B" width="800" height="600">';
+        $label = $this->getDataGenerator()->create_module('label', ['course' => $course->id, 'intro' => $intro]);
+        $chat = \context_course::instance($course->id);
+        $results = $this->run_plan($chat, [
+            ['tool' => 'set_image_size', 'args' => ['cmid' => $label->cmid, 'width' => '300', 'image' => 1,
+                'align' => 'center']],
+            ['tool' => 'set_image_size', 'args' => ['cmid' => $label->cmid, 'width' => '50 %', 'image' => 2]],
+        ]);
+        $new = $DB->get_field('label', 'intro', ['id' => $label->id]);
+        $this->assertStringContainsString('width="300"', $new);
+        $this->assertStringContainsString('width: 300px', $new);
+        $this->assertStringContainsString('margin-left: auto', $new);
+        $this->assertStringContainsString('width: 50%', $new);
+        $this->assertStringNotContainsString('height="600"', $new);
+        logger::revert($results[1]['logid']);
+        logger::revert($results[0]['logid']);
+        $this->assertEquals($intro, $DB->get_field('label', 'intro', ['id' => $label->id]));
+        $empty = $this->getDataGenerator()->create_module('label', ['course' => $course->id, 'intro' => '<p>Text</p>']);
+        $none = plan::execute($chat, [['tool' => 'set_image_size', 'args' => ['cmid' => $empty->cmid, 'width' => '200']]]);
+        $this->assertFalse($none[0]['ok']);
     }
 }

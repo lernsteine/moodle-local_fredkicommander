@@ -54,6 +54,7 @@ class add_image extends base {
             'alt' => [PARAM_TEXT, false, 'short description of the image'],
             'caption' => [PARAM_TEXT, false, 'optional text below the image'],
             'cmid' => [PARAM_INT, false, 'existing text and media area (label) to put the image into'],
+            'width' => [PARAM_TEXT, false, 'displayed width: pixels like "300" or percent like "50%" (default 100%)'],
         ];
     }
 
@@ -170,8 +171,9 @@ class add_image extends base {
      */
     protected function html(array $image, array $args): string {
         $alt = trim((string)($args['alt'] ?? '')) ?: $image['title'];
+        $width = empty($args['width']) ? '100%' : set_image_size::parse_width($args['width']);
         $html = \html_writer::empty_tag('img', ['src' => '@@PLUGINFILE@@/' . rawurlencode($image['filename']),
-            'alt' => $alt, 'class' => 'img-fluid', 'style' => 'width: 100%; height: auto;']);
+            'alt' => $alt, 'class' => 'img-fluid', 'style' => 'width: ' . $width . '; max-width: 100%; height: auto;']);
         $below = [];
         if (!empty($args['caption'])) {
             $below[] = s($args['caption']);
