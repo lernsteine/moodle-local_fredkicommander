@@ -35,7 +35,8 @@ class set_course_image extends base {
     public function description(): string {
         return 'Set the course image (the picture of the course in "My courses", on the dashboard and in course lists; ' .
             'Moodle calls it "Kursbild"/"course image"). image = "attached" (image the user attached in the chat) or a ' .
-            '"ref" from search_images with "needs_credit": false. Replaces the current course image.';
+            '"ref" from search_images with "needs_credit": false. Replaces the current course image. Only when the user ' .
+            'explicitly asks for the course image; an image "in the course" goes onto the course page with add_image.';
     }
 
     /**

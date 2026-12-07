@@ -118,9 +118,13 @@ class agent {
         $quizretried = false;
         $fakeretried = false;
         $errorretried = false;
+        $imagemoved = false;
         for ($round = 0; $round <= $maxrounds; $round++) {
             $raw = $this->call([['role' => 'user', 'content' => $prompt]]);
             $answer = $this->parse($raw);
+            $guarded = self::course_image_guard($answer['plan'] ?? [], $message);
+            $imagemoved = ($guarded !== ($answer['plan'] ?? []));
+            $answer['plan'] = $guarded;
             // Empty or unusable answer (e.g. only "<div></div>"): ask once more.
             if (!$answer['valid'] && self::plain($answer['reply']) === '' && !$retried) {
                 $retried = true;
@@ -198,6 +202,10 @@ class agent {
 
         [$steps, $plan] = $this->prepare_plan($answer['plan'] ?? []);
         $reply = self::plain((string)($answer['reply'] ?? ''));
+        if ($imagemoved) {
+            // FredKI wrote about the course image, but the image goes onto the course page.
+            $reply = get_string('imageoncoursepage', 'local_fredkicommander');
+        }
         if ($reply === '' && !$steps) {
             $reply = get_string('emptyreply', 'local_fredkicommander');
         }
@@ -305,6 +313,35 @@ class agent {
             return ['add_image', $new];
         }
         return [$name, $args];
+    }
+
+    /** Words with which a user really asks for the course image (the picture in course lists and on the dashboard). */
+    const COURSEIMAGE = '~kurs[ -]?bild|course[ -]?(image|picture)|übersichtsbild|uebersichtsbild|vorschaubild|titelbild|' .
+        'kurskachel|course card|dashboard|meine kurse|my courses~iu';
+
+    /**
+     * The course image is only changed when the user asks for it. Any other image goes onto the course page:
+     * set_course_image becomes add_image (top of the general section).
+     *
+     * @param mixed $plan raw plan of FredKI
+     * @param string $message instruction of the user
+     * @return mixed
+     */
+    public static function course_image_guard($plan, string $message) {
+        if (!is_array($plan) || preg_match(self::COURSEIMAGE, $message)) {
+            return $plan;
+        }
+        foreach ($plan as $i => $step) {
+            if (is_array($step) && ($step['tool'] ?? '') === 'set_course_image') {
+                $args = is_array($step['args'] ?? null) ? $step['args'] : [];
+                $new = ['image' => $args['image'] ?? '', 'section' => 0, 'position' => 'top'];
+                if (isset($args['courseid'])) {
+                    $new['courseid'] = $args['courseid'];
+                }
+                $plan[$i] = ['tool' => 'add_image', 'args' => $new];
+            }
+        }
+        return $plan;
     }
 
     /**
@@ -444,8 +481,10 @@ Always answer with exactly one JSON object and nothing else:
 - Never invent contents you do not have: no example addresses, no "insert the URL here", no placeholders of any kind.
   If you cannot do what the user wants, say so plainly in "reply" (no plan) and say what is possible instead. Never
   say "done" for something you did not really do.
-- Images: "Kursbild"/"course image" means the course image (set_course_image). "An image at the top of the course"
-  means add_image (section 0, position "top"). Images come from the user ("image": "attached", if she attached one)
+- This chat builds the course. Change course settings, the course image or other settings only when the user asks
+  for exactly that. Images: an image "in the course", "for the course" or "at the top" always goes onto the course
+  page with add_image (section 0, position "top", unless she names a section). Use set_course_image only when she
+  explicitly says "Kursbild"/"course image" (the picture in course lists and on the dashboard). Images come from the user ("image": "attached", if she attached one)
   or, if the tool search_images is in your list, from search_images (for the course image with "free_only": true);
   pick the result whose title fits the course best. Image refs ("attached", "openverse:...") only work as the
   argument "image" of add_image or set_course_image, never inside HTML. To put an image into an existing text and

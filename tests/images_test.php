@@ -272,4 +272,16 @@ final class images_test extends \advanced_testcase {
         $this->assertEquals('<p>Ein Schaf</p>', $DB->get_field('label', 'intro', ['id' => $label->id]));
         $this->assertEmpty(get_file_storage()->get_area_files($context->id, 'mod_label', 'intro', 0, 'id', false));
     }
+
+    /**
+     * The course image is only changed when the user asks for it.
+     */
+    public function test_course_image_guard(): void {
+        $plan = [['tool' => 'set_course_image', 'args' => ['image' => 'openverse:abc']]];
+        $moved = agent::course_image_guard($plan, 'bitte erstelle ein Bild von einem Schaf im Kurs');
+        $this->assertEquals([['tool' => 'add_image', 'args' => ['image' => 'openverse:abc', 'section' => 0,
+            'position' => 'top']]], $moved);
+        $this->assertEquals($plan, agent::course_image_guard($plan, 'mach ein Schaf zum Kursbild'));
+        $this->assertEquals($plan, agent::course_image_guard($plan, 'set a sheep as course image'));
+    }
 }

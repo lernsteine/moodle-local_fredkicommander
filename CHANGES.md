@@ -1,5 +1,11 @@
 # Changes
 
+## 2.1.2 (2026-12-07)
+
+- The chat builds the course: an image "in the course" goes onto the course page (top of the general section), not
+  into the course image. The course image, course settings and other settings are only changed when the user asks for
+  exactly that ("Kursbild", "course image"); Moodle enforces this for the course image even if FredKI® plans otherwise.
+
 ## 2.1.1 (2026-12-07)
 
 - An image found by the image search or attached in the chat is always stored in Moodle: if FredKI® puts it into the

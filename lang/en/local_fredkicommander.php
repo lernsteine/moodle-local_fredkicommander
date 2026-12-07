@@ -142,6 +142,7 @@ $string['imageattached'] = 'Image – FredKI® can use it as the course image or
 $string['imagecredit'] = 'Image: {$a->title} by {$a->creator}, {$a->license}';
 $string['imagedownloadfailed'] = 'The image could not be downloaded.';
 $string['imageneedscredit'] = 'This image may only be used with the name of its author, which the course image cannot show. Search with "free_only" or show the image on the course page.';
+$string['imageoncoursepage'] = 'The image is shown at the top of the course page. The course image (in course lists and on the dashboard) stays as it is; to change it, ask for the "course image".';
 $string['imagesearch'] = 'Image search (Openverse)';
 $string['imagesearch_desc'] = 'FredKI® may search free licensed images on Openverse (api.openverse.org) for course images and images on the course page. Only the search words are sent to Openverse (e.g. "economics market"), no data of users or courses beyond that. The images are downloaded through the Moodle server and stored in Moodle. Off by default; users can always attach their own image in the chat.';
 $string['imagesearchfailed'] = 'The image search did not answer ({$a}).';
