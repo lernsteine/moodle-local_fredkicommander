@@ -167,6 +167,7 @@ final class images_test extends \advanced_testcase {
     public function test_search_and_add_image(): void {
         global $DB;
         $this->resetAfterTest();
+        $this->preventResetByRollback(); // A refused step rolls back its own transaction.
         $this->setAdminUser();
         set_config('imagesearch', 1, 'local_fredkicommander');
         images::$testresults = ['economics' => [
@@ -200,8 +201,8 @@ final class images_test extends \advanced_testcase {
         $intro = $DB->get_field('label', 'intro', ['id' => $label->instance]);
         $this->assertStringContainsString('@@PLUGINFILE@@/market.png', $intro);
         $this->assertStringContainsString('Ana', $intro);
-        $files = get_file_storage()->get_area_files(\context_module::instance($label->id)->id, 'mod_label', 'intro', 0,
-            'id', false);
+        $labelcontext = \context_module::instance($label->id);
+        $files = get_file_storage()->get_area_files($labelcontext->id, 'mod_label', 'intro', 0, 'id', false);
         $this->assertCount(1, $files);
 
         // Unknown references are not accepted.

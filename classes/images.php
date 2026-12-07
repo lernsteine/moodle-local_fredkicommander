@@ -146,8 +146,8 @@ class images {
             $body = $curl->get(self::OPENVERSE, $params);
             $info = $curl->get_info();
             if ($curl->get_errno() || (int)($info['http_code'] ?? 0) !== 200) {
-                throw new moodle_exception('imagesearchfailed', 'local_fredkicommander', '',
-                    $curl->get_errno() ? $curl->error : (int)($info['http_code'] ?? 0));
+                $reason = $curl->get_errno() ? $curl->error : (int)($info['http_code'] ?? 0);
+                throw new moodle_exception('imagesearchfailed', 'local_fredkicommander', '', $reason);
             }
             $data = json_decode((string)$body, true);
             $items = is_array($data['results'] ?? null) ? $data['results'] : [];
@@ -162,12 +162,12 @@ class images {
             }
             $ref = 'openverse:' . clean_param((string)$item['id'], PARAM_ALPHANUMEXT);
             $license = strtolower((string)($item['license'] ?? ''));
+            $version = clean_param((string)($item['license_version'] ?? ''), PARAM_TEXT);
             $image = [
                 'url' => (string)$item['url'],
                 'title' => shorten_text(clean_param((string)($item['title'] ?? ''), PARAM_TEXT), 120),
                 'creator' => shorten_text(clean_param((string)($item['creator'] ?? ''), PARAM_TEXT), 80),
-                'license' => trim(strtoupper($license) . ' ' . clean_param((string)($item['license_version'] ?? ''),
-                    PARAM_TEXT)),
+                'license' => trim(strtoupper($license) . ' ' . $version),
                 'licenseurl' => clean_param((string)($item['license_url'] ?? ''), PARAM_URL),
                 'source' => clean_param((string)($item['foreign_landing_url'] ?? ''), PARAM_URL),
                 'needs_credit' => !in_array($license, self::FREE_LICENSES, true),

@@ -171,10 +171,10 @@ class manage_activity extends base {
                 ];
             default:
                 $binid = $this->delete($course, $cm);
+                $done = $binid ? 'done_manage_activity_delete' : 'done_manage_activity_deleted';
                 return [
                     'result' => ['cmid' => (int)$cm->id, 'recyclebin' => $binid > 0],
-                    'summary' => get_string($binid ? 'done_manage_activity_delete' : 'done_manage_activity_deleted',
-                        'local_fredkicommander', $a),
+                    'summary' => get_string($done, 'local_fredkicommander', $a),
                     'undo' => $binid ? ['action' => 'delete', 'courseid' => (int)$course->id, 'binid' => $binid] : null,
                 ];
         }
