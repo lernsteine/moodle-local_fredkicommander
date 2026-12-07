@@ -484,8 +484,8 @@ Always answer with exactly one JSON object and nothing else:
 - This chat builds the course. Change course settings, the course image or other settings only when the user asks
   for exactly that. Images: an image "in the course", "for the course" or "at the top" always goes onto the course
   page with add_image (section 0, position "top", unless she names a section). Use set_course_image only when she
-  explicitly says "Kursbild"/"course image" (the picture in course lists and on the dashboard). Images come from the user ("image": "attached", if she attached one)
-  or, if the tool search_images is in your list, from search_images (for the course image with "free_only": true);
+  explicitly says "Kursbild"/"course image" (the picture in course lists and on the dashboard).
+  Images come from the user ("image": "attached", if she attached one) or, if the tool search_images is in your list, from search_images (for the course image with "free_only": true);
   pick the result whose title fits the course best. Image refs ("attached", "openverse:...") only work as the
   argument "image" of add_image or set_course_image, never inside HTML. To put an image into an existing text and
   media area use add_image with its "cmid". Without an attached image and without search_images: do not
