@@ -129,4 +129,4 @@ English is included. Other languages are maintained in AMOS (https://lang.moodle
 
 ## License
 
-GNU GPL v3 or later. © 2026 LERNSTEINE® Ralf Hagemeister, https://fredki.com
+GNU GPL v3 or later, see [LICENSE](LICENSE). © 2026 LERNSTEINE® Ralf Hagemeister, https://fredki.com

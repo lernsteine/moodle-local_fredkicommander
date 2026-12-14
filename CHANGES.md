@@ -1,5 +1,9 @@
 # Changes
 
+## 2.1.7 (2026-12-14)
+
+- Added the LICENSE file (GNU GPL v3) in the plugin root.
+
 ## 2.1.6 (2026-12-07)
 
 - Image search: if Openverse refuses the request or cannot be reached (Openverse blocks some data centres with
