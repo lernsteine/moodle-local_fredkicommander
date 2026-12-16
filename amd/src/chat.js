@@ -796,6 +796,15 @@ export const init = async(config) => {
         call('local_fredkicommander_chat', args)
             .then((response) => {
                 thinking.remove();
+                // FredKI handed the instruction over to another area: switch the tabs, the plan belongs there.
+                const target = response.switchto || {};
+                if (target.contextid) {
+                    const tab = root.querySelector('[data-action="scope"][data-contextid="' + target.contextid +
+                        '"][data-area="' + (target.area || '') + '"]');
+                    switchScope(target.contextid, tab ? tab.dataset.label : '', target.area);
+                    args.contextid = config.contextid;
+                    args.area = config.area;
+                }
                 if (response.reads.length) {
                     add({t: 'reads', items: response.reads});
                 }

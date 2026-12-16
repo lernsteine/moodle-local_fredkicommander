@@ -76,6 +76,69 @@ class agent {
         $this->timeout = $seconds;
     }
 
+    /** @var bool whether FredKI may hand the instruction over to another area */
+    protected $canswitch = true;
+
+    /**
+     * The instruction was handed over from another area already: no further hand-over.
+     */
+    public function no_switch(): void {
+        $this->canswitch = false;
+    }
+
+    /**
+     * Other areas of the chat this user may work in, with what they are for.
+     *
+     * @return array name => ['contextid' => int, 'area' => string, 'what' => string]
+     */
+    public function switch_targets(): array {
+        $targets = [];
+        $system = \context_system::instance();
+        $course = $this->chat->contextlevel == CONTEXT_COURSE ? \context_course::instance($this->chat->instanceid)
+            : ($this->origincourse ? \context_course::instance($this->origincourse->id) : null);
+        if (
+            $course && $course->id != $this->chat->id && get_config('local_fredkicommander', 'coursechat')
+            && has_capability('local/fredkicommander:use', $course)
+        ) {
+            $targets['course'] = ['contextid' => (int)$course->id, 'area' => '',
+                'what' => 'this course "' . format_string(get_course($course->instanceid)->fullname) . '": sections, ' .
+                'activities, blocks (e.g. FredKI® The Agent, Flex Agent), contents, images, participants, groups, ' .
+                'course settings, the course data transfer of this course'];
+        }
+        if (($this->chat->id != $system->id || $this->in_fredki()) && has_capability('local/fredkicommander:use', $system)) {
+            $targets['website'] = ['contextid' => (int)$system->id, 'area' => '',
+                'what' => 'the whole Moodle site: site settings, plugins, categories, all courses, user accounts, ' .
+                'cohorts, roles, site reports'];
+        }
+        if (!$this->in_fredki() && chat_context::fredki_available()) {
+            $targets['fredki'] = ['contextid' => (int)$system->id, 'area' => tool\base::SCOPE_FREDKI,
+                'what' => 'FredKI® itself: knowledge bases, agents, their prompts, which agent uses which knowledge ' .
+                'base, API keys'];
+        }
+        return $targets;
+    }
+
+    /**
+     * Rule that lets FredKI hand an instruction over to the area where it can be done.
+     *
+     * @return string
+     */
+    protected function switch_rule(): string {
+        $targets = $this->canswitch ? $this->switch_targets() : [];
+        if (!$targets) {
+            return '';
+        }
+        $lines = [];
+        foreach ($targets as $name => $target) {
+            $lines[] = '- "' . $name . '": ' . $target['what'];
+        }
+        return "\n\n### Other areas of this chat the user may also use\n" . implode("\n", $lines) . "\n" .
+            'If the instruction (or a part of it that you cannot do with your tools) belongs to one of these areas, ' .
+            'answer only {"switch": "<area>", "reply": "", "read": [], "plan": []}. Moodle switches the chat to that ' .
+            'area at once and asks there again with the same instruction. Never tell the user to switch herself, and ' .
+            'never claim something is done or possible here if it needs another area.';
+    }
+
     /**
      * Constructor.
      *
@@ -143,7 +206,7 @@ class agent {
                 'Use "image": "attached" with set_course_image (course image) or add_image (image on the course page).';
         }
         $hasdocument = trim($document) !== '';
-        $prompt = $this->instructions() . $this->preload($message) . $recent . $attached .
+        $prompt = $this->instructions() . $this->switch_rule() . $this->preload($message) . $recent . $attached .
             "\n\n### Instruction of the user\n" . $message;
 
         $maxrounds = max(1, min(10, (int)get_config('local_fredkicommander', 'maxrounds') ?: 4));
@@ -157,6 +220,12 @@ class agent {
         for ($round = 0; $round <= $maxrounds; $round++) {
             $raw = $this->call([['role' => 'user', 'content' => $prompt]]);
             $answer = $this->parse($raw);
+            // FredKI hands the instruction over to another area: Moodle asks there again.
+            $switch = $this->canswitch ? (string)($answer['switch'] ?? '') : '';
+            if ($switch !== '' && isset($this->switch_targets()[$switch])) {
+                return ['reply' => '', 'steps' => [], 'plan' => [], 'reads' => $reads, 'valid' => true, 'raw' => $raw,
+                    'switch' => $this->switch_targets()[$switch]];
+            }
             $guarded = self::course_image_guard($answer['plan'] ?? [], $message);
             $imagemoved = ($guarded !== ($answer['plan'] ?? []));
             $answer['plan'] = $guarded;
@@ -611,9 +680,8 @@ Always answer with exactly one JSON object and nothing else:
 - Never guess ids or setting names. Look them up with read tools.
 - If a search finds nothing, search again before giving up: with the technical Moodle setting name (e.g. "forcelogin"
   for "force users to log in"), with English words and with words in the language of the user.
-- In a course chat, site settings, plugins, categories and user accounts cannot be changed. If the user asks for that
-  and "site_chat_available" is true, tell her to switch to "Website" at the top of the chat window (or open the site
-  chat); otherwise tell her to ask a site administrator.
+- In a course chat, site settings, plugins, categories and user accounts cannot be changed. If the user asks for that,
+  hand it over to "website" if that area is listed under "Other areas"; otherwise tell her to ask a site administrator.
 - If a setting is marked "protected", tell the user that FredKI® may not change it and where to change it manually.
 - Use only the tools below and only their arguments. Tools you do not see are not allowed for this user. If something
   is not possible, say so and tell the user where to do it manually in Moodle.
@@ -1012,11 +1080,13 @@ TXT;
         }
         foreach ($candidates as $candidate) {
             $data = json_decode($candidate, true);
-            if (is_array($data) && (isset($data['reply']) || isset($data['plan']) || isset($data['read']))) {
+            $known = is_array($data) && array_intersect(['reply', 'plan', 'read', 'switch'], array_keys($data));
+            if ($known) {
                 return [
                     'reply' => is_string($data['reply'] ?? null) ? $data['reply'] : '',
                     'read' => is_array($data['read'] ?? null) ? $data['read'] : [],
                     'plan' => is_array($data['plan'] ?? null) ? $data['plan'] : [],
+                    'switch' => is_string($data['switch'] ?? null) ? trim($data['switch']) : '',
                     'valid' => true,
                 ];
             }

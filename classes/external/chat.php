@@ -92,6 +92,7 @@ class chat extends external_api {
         $history = json_decode($params['history'], true);
         $history = is_array($history) ? $history : [];
 
+        $switchto = ['contextid' => 0, 'area' => ''];
         try {
             $document = clean_param($params['document'], PARAM_NOTAGS);
             $agent = new agent($context, $params['area']);
@@ -99,6 +100,20 @@ class chat extends external_api {
                 $agent->set_origin($params['origincontextid']);
             }
             $answer = $agent->ask($message, $history, $document, $params['documentname']);
+            // The instruction belongs to another area of the chat (e.g. a course wish in FredKI® Setup): switch and ask
+            // there once more, if the user may work in that area.
+            if (!empty($answer['switch'])) {
+                $target = $answer['switch'];
+                $context = chat_context::get($target['contextid'], $target['area']);
+                $params['area'] = $target['area'];
+                $switchto = ['contextid' => (int)$context->id, 'area' => $target['area']];
+                $agent = new agent($context, $target['area']);
+                if ($params['origincontextid']) {
+                    $agent->set_origin($params['origincontextid']);
+                }
+                $agent->no_switch();
+                $answer = $agent->ask($message, $history, $document, $params['documentname']);
+            }
         } catch (\moodle_exception $e) {
             if (
                 !in_array($e->errorcode, ['agenterror', 'agenthtml', 'agentservererror', 'notconfigured',
@@ -135,6 +150,7 @@ class chat extends external_api {
             'results' => $results,
             'debug' => $debug,
             'names' => pseudonyms::names(),
+            'switchto' => $switchto,
         ];
     }
 
@@ -175,6 +191,10 @@ class chat extends external_api {
                 'id' => new external_value(PARAM_INT, 'user id'),
                 'name' => new external_value(PARAM_TEXT, 'full name'),
             ]), 'real names for the pseudonyms [[user:ID]] in the reply (never sent to FredKI)', VALUE_DEFAULT, []),
+            'switchto' => new external_single_structure([
+                'contextid' => new external_value(PARAM_INT, 'context the chat switched to (0 = no switch)'),
+                'area' => new external_value(PARAM_ALPHA, 'area the chat switched to'),
+            ], 'area the instruction was handed over to', VALUE_DEFAULT, ['contextid' => 0, 'area' => '']),
         ]);
     }
 }

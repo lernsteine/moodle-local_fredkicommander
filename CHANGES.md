@@ -1,5 +1,12 @@
 # Changes
 
+## 2.3.7 (2026-12-16)
+
+- The chat switches to the right area by itself: if an instruction belongs to another area the user may work in
+  (e.g. "put the agent into this course" in FredKI® Setup, or a site setting in the course chat), FredKI® hands it
+  over, the tabs switch to that area, and the instruction is answered there. FredKI® no longer tells the user to
+  switch herself or claims that something is done when it needs another area.
+
 ## 2.3.6 (2026-12-16)
 
 - Fix: changes in FredKI® (link or unlink knowledge bases, change or publish agents, API key access) arrived without
