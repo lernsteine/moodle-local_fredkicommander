@@ -1,5 +1,12 @@
 # Changes
 
+## 2.3.13 (2026-12-16)
+
+- Fix: changes to workflow agents (knowledge bases, role prompt, model, chat history, opening message) sent the
+  workflow back with empty objects turned into empty lists (`{}` became `[]`, e.g. the properties of connections).
+  FredKI® then refused to publish the agent ("'list' object has no attribute 'get'"). Workflows are now changed
+  exactly as FredKI® sent them, and workflows broken this way are repaired with the next change made here.
+
 ## 2.3.12 (2026-12-16)
 
 - Image understanding: an image attached or pasted in the chat (e.g. a screenshot of an error message or a setting)

@@ -146,8 +146,11 @@ class fredki_update_agent extends fredki_base {
         }
         $nodeid = (string)($nodes[0]['id'] ?? '');
         $old = $nodes[0]['properties']['node_data'][$key] ?? ($key === 'dialogue_number' ? 0 : '');
-        $changed = api::set_node_value($workflow, $nodeid, $key, $new);
-        return [['work_flow' => $changed], ['node' => $nodeid, 'key' => $key, 'value' => $old], $agent];
+        return [
+            ['node' => $nodeid, 'key' => $key, 'value' => $new],
+            ['node' => $nodeid, 'key' => $key, 'value' => $old],
+            $agent,
+        ];
     }
 
     /**
@@ -171,7 +174,12 @@ class fredki_update_agent extends fredki_base {
      */
     public function run(array $args): array {
         [$changes, $old, $agent] = $this->changes($args);
-        $this->api()->update_agent($args['agentid'], $changes);
+        if (isset($changes['node'], $changes['key'])) {
+            // Workflow agent: the change is made on the workflow exactly as FredKI® sent it.
+            $this->api()->update_workflow_node($args['agentid'], $changes['node'], $changes['key'], $changes['value']);
+        } else {
+            $this->api()->update_agent($args['agentid'], $changes);
+        }
         return [
             'result' => ['agentid' => $args['agentid']],
             'summary' => get_string('done_fredki_update_agent', 'local_fredkicommander', (object)[
@@ -191,14 +199,13 @@ class fredki_update_agent extends fredki_base {
         $changes = $undo['changes'];
         if (isset($changes['node'], $changes['key'])) {
             // Workflow agent: set the old value in the current workflow, so later changes elsewhere are kept.
-            $agent = $this->api()->agent((string)$undo['agentid']);
-            $workflow = is_array($agent['work_flow'] ?? null) ? $agent['work_flow'] : [];
-            $changes = ['work_flow' => api::set_node_value(
-                $workflow,
+            $this->api()->update_workflow_node(
+                (string)$undo['agentid'],
                 (string)$changes['node'],
                 (string)$changes['key'],
                 $changes['value']
-            )];
+            );
+            return;
         }
         if (array_key_exists('model_id', $changes) && $changes['model_id'] === '') {
             $changes['model_id'] = null;

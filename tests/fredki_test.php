@@ -257,11 +257,17 @@ final class fredki_test extends \advanced_testcase {
         ]];
         $nodes = api::nodes_of_type($workflow, api::CHATNODE);
         $this->assertSame(['AI Chat', 'Loop AI'], array_map([api::class, 'node_name'], $nodes));
-        $found = false;
-        $changed = api::set_node_value($workflow, 'c2', 'system', 'new', $found);
-        $this->assertTrue($found);
-        $this->assertSame('new', api::nodes_of_type($changed, api::CHATNODE)[1]['properties']['node_data']['system']);
-        $this->assertSame('old', api::nodes_of_type($changed, api::CHATNODE)[0]['properties']['node_data']['system']);
+        // A workflow broken by an earlier version (objects sent back as lists) is repaired; lists stay lists.
+        $object = api::repair_workflow(json_decode('{"nodes":[{"id":"b","type":"base-node","properties":{"config":[],' .
+            '"node_data":{"prologue":"Hi"}}},{"id":"s","type":"start-node","properties":{"config":{"chatFields":[]}}}],' .
+            '"edges":[{"id":"e","properties":[]}]}'));
+        $this->assertSame(
+            '{"nodes":[{"id":"b","type":"base-node","properties":{"config":{},"node_data":{"prologue":"Hi"}}},' .
+            '{"id":"s","type":"start-node","properties":{"config":{"chatFields":[]}}}],"edges":[{"id":"e","properties":{}}]}',
+            json_encode($object)
+        );
+        api::node_data(api::object_nodes($object)[0])->prologue = 'Hello';
+        $this->assertSame('Hello', $object->nodes[0]->properties->node_data->prologue);
         $this->assertSame('{}', json_encode(api::model_setting_object(['default_model_setting' => []])));
     }
 }

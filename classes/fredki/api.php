@@ -53,6 +53,9 @@ class api {
     /** @var array cache of GET requests in this request */
     protected $cache = [];
 
+    /** @var array Raw JSON answers of GET requests (url => text), to keep {} and [] apart when sending back. */
+    protected $raw = [];
+
     /** @var callable|null replaces the HTTP transport (unit tests) */
     public static $transport = null;
 
@@ -220,6 +223,7 @@ class api {
         }
         if ($method !== 'GET') {
             $this->cache = []; // Something changes: look everything up again.
+            $this->raw = [];
         }
         $headers = ['Content-Type: application/json', 'Accept: application/json', 'Accept-Language: en-US'];
         if ($auth) {
@@ -249,6 +253,7 @@ class api {
         }
         if ($method === 'GET' && $auth) {
             $this->cache[$url] = $data['data'] ?? null;
+            $this->raw[$url] = $response;
         }
         return $data['data'] ?? null;
     }
@@ -606,32 +611,6 @@ class api {
     }
 
     /**
-     * Sets one value in the data of a workflow node (also inside loops).
-     *
-     * @param array $workflow
-     * @param string $nodeid
-     * @param string $key
-     * @param mixed $value
-     * @param bool $found set to true when the node was found
-     * @return array changed workflow
-     */
-    public static function set_node_value(array $workflow, string $nodeid, string $key, $value, bool &$found = false): array {
-        foreach (($workflow['nodes'] ?? []) as $i => $node) {
-            if (!is_array($node)) {
-                continue;
-            }
-            if ((string)($node['id'] ?? '') === $nodeid) {
-                $workflow['nodes'][$i]['properties']['node_data'][$key] = $value;
-                $found = true;
-            } else if (($node['type'] ?? '') === 'loop-node' && is_array($node['properties']['node_data']['loop_body'] ?? null)) {
-                $workflow['nodes'][$i]['properties']['node_data']['loop_body'] =
-                    self::set_node_value($node['properties']['node_data']['loop_body'], $nodeid, $key, $value, $found);
-            }
-        }
-        return $workflow;
-    }
-
-    /**
      * Knowledge search nodes of a workflow (also inside loops).
      *
      * @param mixed $workflow
@@ -665,26 +644,141 @@ class api {
         if (($agent['type'] ?? 'SIMPLE') === 'SIMPLE') {
             $this->request('PUT', $this->ws('application/' . rawurlencode($agentid)), ['knowledge_id_list' => $ids]);
         } else {
-            $workflow = $agent['work_flow'] ?? [];
-            $count = 0;
-            foreach (($workflow['nodes'] ?? []) as $i => $node) {
-                if (is_array($node) && ($node['type'] ?? '') === self::SEARCHNODE) {
-                    $workflow['nodes'][$i]['properties']['node_data']['knowledge_id_list'] = $ids;
-                    $workflow['nodes'][$i]['properties']['node_data']['no_permission_knowledge_id_list'] = [];
-                    unset($workflow['nodes'][$i]['properties']['node_data']['knowledge_list']);
-                    $count++;
-                }
+            $workflow = $this->workflow_object($agentid);
+            $nodes = array_values(array_filter(
+                self::object_nodes($workflow),
+                fn($node) => ($node->type ?? '') === self::SEARCHNODE
+            ));
+            if (count($nodes) !== 1) {
+                throw new moodle_exception('fredkiworkflownodes', 'local_fredkicommander', '', count($nodes));
             }
-            if ($count !== 1 || count(self::search_nodes($workflow)) !== 1) {
-                throw new moodle_exception('fredkiworkflownodes', 'local_fredkicommander', '', $count);
-            }
-            $body = ['work_flow' => $workflow];
-            if (isset($agent['default_model_setting']) && is_array($agent['default_model_setting'])) {
-                $body['default_model_setting'] = self::model_setting_object($agent);
-            }
+            $data = self::node_data($nodes[0]);
+            $data->knowledge_id_list = $ids;
+            $data->no_permission_knowledge_id_list = [];
+            unset($data->knowledge_list);
+            $body = ['work_flow' => $workflow, 'default_model_setting' => self::model_setting_object($agent)];
             $this->request('PUT', $this->ws('application/' . rawurlencode($agentid)), $body);
         }
         $this->publish($agentid);
+    }
+
+    /**
+     * Changes one value in the data of a node of a workflow agent and publishes it.
+     *
+     * @param string $agentid
+     * @param string $nodeid
+     * @param string $key
+     * @param mixed $value
+     */
+    public function update_workflow_node(string $agentid, string $nodeid, string $key, $value): void {
+        $agent = $this->agent($agentid);
+        $workflow = $this->workflow_object($agentid);
+        $found = false;
+        foreach (self::object_nodes($workflow) as $node) {
+            if ((string)($node->id ?? '') === $nodeid) {
+                self::node_data($node)->$key = $value;
+                $found = true;
+            }
+        }
+        if (!$found) {
+            throw new moodle_exception('fredkiworkflownochat', 'local_fredkicommander');
+        }
+        $this->request('PUT', $this->ws('application/' . rawurlencode($agentid)), [
+            'work_flow' => $workflow,
+            'default_model_setting' => self::model_setting_object($agent),
+        ]);
+        $this->publish($agentid);
+    }
+
+    /**
+     * The workflow of an agent exactly as FredKI® sent it: objects stay objects, lists stay lists.
+     *
+     * json_decode() into PHP arrays cannot tell an empty object {} from an empty list [], and FredKI® refuses
+     * a workflow where an object became a list. So changes to a workflow are made on this object tree, and
+     * places that an earlier version of this plugin broke are repaired on the way.
+     *
+     * @param string $agentid
+     * @return \stdClass
+     */
+    public function workflow_object(string $agentid): \stdClass {
+        $this->agent($agentid);
+        $url = $this->url($this->ws('application/' . rawurlencode($agentid)));
+        $data = json_decode($this->raw[$url] ?? 'null');
+        $workflow = $data->data->work_flow ?? null;
+        if (!$workflow instanceof \stdClass) {
+            throw new moodle_exception('fredkiagentnotfound', 'local_fredkicommander', '', s($agentid));
+        }
+        return self::repair_workflow($workflow);
+    }
+
+    /**
+     * Turns empty lists back into objects where FredKI® expects an object (edge and node properties, node config
+     * and node data), also inside loops.
+     *
+     * @param \stdClass $workflow
+     * @return \stdClass
+     */
+    public static function repair_workflow(\stdClass $workflow): \stdClass {
+        foreach (['nodes', 'edges'] as $part) {
+            foreach ((is_array($workflow->$part ?? null) ? $workflow->$part : []) as $item) {
+                if (!$item instanceof \stdClass) {
+                    continue;
+                }
+                if (($item->properties ?? null) === []) {
+                    $item->properties = new \stdClass();
+                }
+                if (!($item->properties ?? null) instanceof \stdClass) {
+                    continue;
+                }
+                foreach (['config', 'node_data'] as $key) {
+                    if (($item->properties->$key ?? null) === []) {
+                        $item->properties->$key = new \stdClass();
+                    }
+                }
+                $loop = $item->properties->node_data->loop_body ?? null;
+                if ($loop instanceof \stdClass) {
+                    self::repair_workflow($loop);
+                }
+            }
+        }
+        return $workflow;
+    }
+
+    /**
+     * All nodes of a workflow object (also inside loops); changes to them change the workflow.
+     *
+     * @param \stdClass $workflow
+     * @return \stdClass[]
+     */
+    public static function object_nodes(\stdClass $workflow): array {
+        $found = [];
+        foreach ((is_array($workflow->nodes ?? null) ? $workflow->nodes : []) as $node) {
+            if (!$node instanceof \stdClass) {
+                continue;
+            }
+            $found[] = $node;
+            $loop = $node->properties->node_data->loop_body ?? null;
+            if (($node->type ?? '') === 'loop-node' && $loop instanceof \stdClass) {
+                $found = array_merge($found, self::object_nodes($loop));
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * The data of a workflow node as an object (created if missing).
+     *
+     * @param \stdClass $node
+     * @return \stdClass
+     */
+    public static function node_data(\stdClass $node): \stdClass {
+        if (!($node->properties ?? null) instanceof \stdClass) {
+            $node->properties = new \stdClass();
+        }
+        if (!($node->properties->node_data ?? null) instanceof \stdClass) {
+            $node->properties->node_data = new \stdClass();
+        }
+        return $node->properties->node_data;
     }
 
     /**
@@ -699,9 +793,6 @@ class api {
         $agent = $this->agent($agentid);
         if (($agent['type'] ?? 'SIMPLE') === 'SIMPLE' && array_diff(array_keys($changes), ['name', 'desc', 'prologue'])) {
             $changes['knowledge_id_list'] = self::linked($agent);
-        }
-        if (isset($changes['work_flow'])) {
-            $changes['default_model_setting'] = self::model_setting_object($agent);
         }
         $this->request('PUT', $this->ws('application/' . rawurlencode($agentid)), $changes);
         $this->publish($agentid);
