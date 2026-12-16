@@ -274,7 +274,8 @@ class api {
                 $response = $curl->post($url, (string)$body);
                 break;
             case 'PUT':
-                $response = $curl->put($url, [], ['CURLOPT_POSTFIELDS' => (string)$body]);
+                // Not curl::put(): it replaces CURLOPT_POSTFIELDS with its own (empty) parameters, so FredKI® got no data.
+                $response = $curl->post($url, (string)$body, ['CURLOPT_CUSTOMREQUEST' => 'PUT']);
                 break;
             case 'DELETE':
                 $response = $curl->delete($url, [], ['CURLOPT_POSTFIELDS' => (string)$body]);

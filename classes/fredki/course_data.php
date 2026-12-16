@@ -129,6 +129,36 @@ class course_data {
     }
 
     /**
+     * Names of the documents that were transferred into FredKI® successfully, with the activity they come from.
+     *
+     * @param \stdClass $record instance of the course data activity
+     * @param int $limit
+     * @return array list of "file (activity)"
+     */
+    public static function documents(\stdClass $record, int $limit = 200): array {
+        global $DB;
+        $rows = $DB->get_records_sql(
+            "SELECT m.id, m.filename, m.sourcecmid
+               FROM {fredkicourseimport_map} m
+              WHERE m.activityid = :id AND m.status = :status
+           ORDER BY m.filename",
+            ['id' => $record->id, 'status' => 'synced'],
+            0,
+            $limit
+        );
+        $names = [];
+        $modinfo = get_fast_modinfo((int)$record->course);
+        foreach ($rows as $row) {
+            $from = '';
+            if ($row->sourcecmid && isset($modinfo->cms[$row->sourcecmid])) {
+                $from = ' (' . $modinfo->cms[$row->sourcecmid]->get_formatted_name() . ')';
+            }
+            $names[] = $row->filename . $from;
+        }
+        return $names;
+    }
+
+    /**
      * Creates the course data activity with a knowledge base (hidden from participants, at the top of the course).
      *
      * @param \stdClass $course

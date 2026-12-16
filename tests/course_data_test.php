@@ -92,6 +92,17 @@ final class course_data_test extends \advanced_testcase {
         $this->assertArrayHasKey('course_data_sync', $tools);
         $status = $tools['course_data_status']->run(['courseid' => $course->id])['result'];
         $this->assertSame('k2', $status['course_data_activities'][0]['knowledgeid']);
+        $this->assertSame([], $status['course_data_activities'][0]['transferred_documents']);
+
+        // Only documents transferred successfully are listed.
+        $files = ['b-handbuch.pdf' => 'synced', 'a-regeln.docx' => 'synced', 'kaputt.pdf' => 'error', 'neu.pdf' => 'pending'];
+        foreach ($files as $filename => $state) {
+            $DB->insert_record('fredkicourseimport_map', ['cmid' => $cm->id, 'activityid' => $record->id,
+                'pathnamehash' => sha1($filename), 'filename' => $filename, 'contenthash' => sha1($filename),
+                'status' => $state, 'timecreated' => time(), 'timemodified' => time()]);
+        }
+        $status = $tools['course_data_status']->run(['courseid' => $course->id])['result'];
+        $this->assertSame(['a-regeln.docx', 'b-handbuch.pdf'], $status['course_data_activities'][0]['transferred_documents']);
         $tools['course_data_sync']->run($tools['course_data_sync']->clean_args(['courseid' => $course->id]));
         $this->assertCount(1, \core\task\manager::get_adhoc_tasks('\\local_fredkicommander\\task\\sync_course_data'));
 

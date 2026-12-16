@@ -33,7 +33,9 @@ class course_data_status extends base {
      */
     public function description(): string {
         return 'Knowledge base of a course in FredKI® (activity "FredKI® course data") and the state of its transfer: ' .
-            'documents in FredKI®, waiting, errors, last transfer and result, whether a transfer is queued.';
+            'documents in FredKI®, waiting, errors, last transfer and result, whether a transfer is queued, and ' .
+            '"transferred_documents": the names of the documents that were transferred successfully (use this list ' .
+            'when the user asks what is in the knowledge base).';
     }
 
     /**
@@ -110,7 +112,8 @@ class course_data_status extends base {
         foreach (course_data::activities((int)$course->id) as $activity) {
             $list[] = ['cmid' => $activity['cmid'], 'name' => $activity['name'],
                 'knowledge_base' => $activity['knowledge'], 'knowledgeid' => $activity['knowledgeid']]
-                + course_data::status($activity['record']);
+                + course_data::status($activity['record'])
+                + ['transferred_documents' => course_data::documents($activity['record'])];
         }
         return ['result' => [
             'course' => format_string($course->fullname),

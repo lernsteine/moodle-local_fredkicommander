@@ -1,5 +1,14 @@
 # Changes
 
+## 2.3.6 (2026-12-16)
+
+- Fix: changes in FredKI® (link or unlink knowledge bases, change or publish agents, API key access) arrived without
+  their data, because Moodle's curl::put() replaces the data. Publishing failed with "publish_name is required", and
+  knowledge bases were not linked. FredKI® Commander now sends the data itself.
+- course_data_status lists the names of the documents that were transferred into the knowledge base successfully
+  ("What is in the knowledge base of this course?").
+- Tests: the automatic tests now install mod_fredkicourseimport, so the course data tests really run.
+
 ## 2.3.5 (2026-12-14)
 
 - The area for setting up FredKI® is now called "FredKI® Setup" (was "FredKI® Agent"), so it is not mixed up with
