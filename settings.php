@@ -132,6 +132,13 @@ if ($hassiteconfig) {
         '',
         PARAM_RAW_TRIMMED
     ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/visionagent',
+        get_string('visionagent', 'local_fredkicommander'),
+        get_string('visionagent_desc', 'local_fredkicommander'),
+        '',
+        PARAM_RAW_TRIMMED
+    ));
 
     $settings->add(new admin_setting_configcheckbox(
         'local_fredkicommander/nothink',
