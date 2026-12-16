@@ -1,5 +1,10 @@
 # Changes
 
+## 2.3.16 (2026-12-16)
+
+- Fix: creating an agent in FredKI® Setup failed with "Model parameters: Expected a dictionary of items but got type
+  list". The model parameters are now sent as an object.
+
 ## 2.3.15 (2026-12-16)
 
 - Images are read only by an agent in FredKI® ("FredKI® agent that reads images", e.g. "FredKI Bildleser"). The own

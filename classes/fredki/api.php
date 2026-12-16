@@ -896,7 +896,8 @@ class api {
                 'system' => (string)($settings['system'] ?? ''),
                 'no_references_prompt' => '{question}',
             ],
-            'model_params_setting' => [],
+            // An object for FredKI®: an empty PHP array would be sent as a list ("[]"), which FredKI® refuses.
+            'model_params_setting' => new \stdClass(),
             'problem_optimization' => false,
             'stt_model_enable' => false,
             'tts_model_enable' => false,

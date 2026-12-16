@@ -189,6 +189,11 @@ class fake_fredki {
                 'folder_id' => $a['folder_id'], 'resource_type' => 'application'], $list)));
         }
         if ($method === 'POST' && $path === 'application') {
+            // Like FredKI®: settings of the model must be an object, never a list.
+            if (preg_match('~"model_params_setting":\[~', (string)$body)) {
+                return [400, json_encode(['code' => 400,
+                    'message' => 'Model parameters:Expected a dictionary of items but got type "list".'])];
+            }
             if (empty($data['model_setting']) || !isset($data['knowledge_setting']['top_n'])) {
                 return $this->error('invalid');
             }
