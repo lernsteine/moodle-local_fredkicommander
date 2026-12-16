@@ -1,5 +1,11 @@
 # Changes
 
+## 2.3.10 (2026-12-16)
+
+- Fix: linking or unlinking knowledge bases of a workflow agent failed on newer FredKI® versions with "HTTP 400 Default
+  model setting: Expected a dictionary of items but got type list". The default model setting is now always sent as
+  an object.
+
 ## 2.3.9 (2026-12-16)
 
 - Images can be pasted into the chat with Ctrl+V (e.g. a screenshot or an image copied in the browser). They are

@@ -615,7 +615,10 @@ class api {
             }
             $body = ['work_flow' => $workflow];
             if (isset($agent['default_model_setting']) && is_array($agent['default_model_setting'])) {
-                $body['default_model_setting'] = $agent['default_model_setting'];
+                // FredKI® expects an object here. An empty object comes back from json_decode() as an empty
+                // PHP array and would be sent as a list ("[]"), which newer FredKI® versions refuse.
+                $setting = $agent['default_model_setting'];
+                $body['default_model_setting'] = ($setting === [] || array_is_list($setting)) ? new \stdClass() : $setting;
             }
             $this->request('PUT', $this->ws('application/' . rawurlencode($agentid)), $body);
         }
