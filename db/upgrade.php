@@ -122,5 +122,13 @@ function xmldb_local_fredkicommander_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121200, 'local', 'fredkicommander');
     }
 
+    if ($oldversion < 2026121609) {
+        // Images are read by an agent in FredKI® only: the own address of an image model is gone (with its key).
+        foreach (['visionendpoint', 'visionapikey', 'visionmodel'] as $name) {
+            unset_config($name, 'local_fredkicommander');
+        }
+        upgrade_plugin_savepoint(true, 2026121609, 'local', 'fredkicommander');
+    }
+
     return true;
 }

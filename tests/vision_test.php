@@ -27,25 +27,15 @@ namespace local_fredkicommander;
  */
 final class vision_test extends \advanced_testcase {
     /**
-     * Without an address nothing is read; "/chat/completions" is added to the address.
+     * Images are read only by an image agent in FredKI®, which needs the FredKI® connection and FredKI® Chat.
      */
-    public function test_endpoint(): void {
+    public function test_enabled(): void {
         $this->resetAfterTest();
         $this->assertFalse(vision::enabled());
         $this->assertSame('', vision::describe_attached());
-        set_config('visionendpoint', 'https://gpu.example.com/v1/', 'local_fredkicommander');
-        $this->assertTrue(vision::enabled());
-        $this->assertSame('https://gpu.example.com/v1/chat/completions', vision::endpoint());
-        set_config('visionendpoint', 'https://gpu.example.com/v1/chat/completions', 'local_fredkicommander');
-        $this->assertSame('https://gpu.example.com/v1/chat/completions', vision::endpoint());
-        // Only a server address: OpenAI-compatible servers answer under /v1.
-        set_config('visionendpoint', 'http://llm.example.com:22868', 'local_fredkicommander');
-        $this->assertSame('http://llm.example.com:22868/v1/chat/completions', vision::endpoint());
-        set_config('visionendpoint', 'http://llm.example.com:22868/', 'local_fredkicommander');
-        $this->assertSame('http://llm.example.com:22868/v1/chat/completions', vision::endpoint());
-        // An image agent in FredKI® needs the FredKI® connection.
-        set_config('visionendpoint', '', 'local_fredkicommander');
-        set_config('visionagent', 'Fred Frei Bild', 'local_fredkicommander');
+        // An image agent alone is not enough without the FredKI® connection.
+        set_config('visionagent', 'FredKI Bildleser', 'local_fredkicommander');
         $this->assertFalse(vision::enabled());
+        $this->assertSame('', vision::describe_attached());
     }
 }

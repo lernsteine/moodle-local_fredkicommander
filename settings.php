@@ -113,26 +113,6 @@ if ($hassiteconfig) {
         get_string('visionheading_desc', 'local_fredkicommander')
     ));
     $settings->add(new admin_setting_configtext(
-        'local_fredkicommander/visionendpoint',
-        get_string('visionendpoint', 'local_fredkicommander'),
-        get_string('visionendpoint_desc', 'local_fredkicommander'),
-        '',
-        PARAM_URL
-    ));
-    $settings->add(new admin_setting_configpasswordunmask(
-        'local_fredkicommander/visionapikey',
-        get_string('visionapikey', 'local_fredkicommander'),
-        get_string('visionapikey_desc', 'local_fredkicommander'),
-        ''
-    ));
-    $settings->add(new admin_setting_configtext(
-        'local_fredkicommander/visionmodel',
-        get_string('visionmodel', 'local_fredkicommander'),
-        get_string('visionmodel_desc', 'local_fredkicommander'),
-        '',
-        PARAM_RAW_TRIMMED
-    ));
-    $settings->add(new admin_setting_configtext(
         'local_fredkicommander/visionagent',
         get_string('visionagent', 'local_fredkicommander'),
         get_string('visionagent_desc', 'local_fredkicommander'),

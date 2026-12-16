@@ -1,5 +1,11 @@
 # Changes
 
+## 2.3.15 (2026-12-16)
+
+- Images are read only by an agent in FredKI® ("FredKI® agent that reads images", e.g. "FredKI Bildleser"). The own
+  address, API key and name of an image model are gone; their stored values are deleted on update. One way that is
+  tested, encrypted over the FredKI® connection, and needs no extra ports in Moodle.
+
 ## 2.3.14 (2026-12-16)
 
 - Image understanding through FredKI®: new setting "FredKI® agent that reads images". Instead of an own address of an
