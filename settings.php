@@ -107,6 +107,32 @@ if ($hassiteconfig) {
         ''
     ));
 
+    $settings->add(new admin_setting_heading(
+        'local_fredkicommander/visionheading',
+        get_string('visionheading', 'local_fredkicommander'),
+        get_string('visionheading_desc', 'local_fredkicommander')
+    ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/visionendpoint',
+        get_string('visionendpoint', 'local_fredkicommander'),
+        get_string('visionendpoint_desc', 'local_fredkicommander'),
+        '',
+        PARAM_URL
+    ));
+    $settings->add(new admin_setting_configpasswordunmask(
+        'local_fredkicommander/visionapikey',
+        get_string('visionapikey', 'local_fredkicommander'),
+        get_string('visionapikey_desc', 'local_fredkicommander'),
+        ''
+    ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/visionmodel',
+        get_string('visionmodel', 'local_fredkicommander'),
+        get_string('visionmodel_desc', 'local_fredkicommander'),
+        '',
+        PARAM_RAW_TRIMMED
+    ));
+
     $settings->add(new admin_setting_configcheckbox(
         'local_fredkicommander/nothink',
         get_string('nothink', 'local_fredkicommander'),

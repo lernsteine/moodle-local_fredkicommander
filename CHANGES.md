@@ -1,5 +1,13 @@
 # Changes
 
+## 2.3.12 (2026-12-16)
+
+- Image understanding: an image attached or pasted in the chat (e.g. a screenshot of an error message or a setting)
+  is read once by a model that understands images, e.g. Ministral 3 Vision on an own server. FredKI® gets the visible
+  text and a short description with the instructions and can answer questions about the image. New settings
+  "Image understanding" (address, API key and name of the image model); without an address nothing changes. The
+  image is sent to this model only, never to FredKI® itself.
+
 ## 2.3.11 (2026-12-16)
 
 - Workflow agents can now be configured in "FredKI® Setup" as well: role prompt, AI model and chat history of their

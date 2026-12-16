@@ -68,6 +68,9 @@ class provider implements
             'document' => 'privacy:metadata:fredki:document',
         ], 'privacy:metadata:fredki');
         $collection->add_subsystem_link('core_files', [], 'privacy:metadata:chatimage');
+        $collection->add_external_location_link('vision', [
+            'image' => 'privacy:metadata:vision:image',
+        ], 'privacy:metadata:vision');
         $collection->add_external_location_link('openverse', [
             'query' => 'privacy:metadata:openverse:query',
         ], 'privacy:metadata:openverse');

@@ -53,9 +53,20 @@ try {
     }
     $name = clean_param((string)$file['name'], PARAM_FILE);
     if (\local_fredkicommander\images::is_image($name)) {
-        \local_fredkicommander\images::store_upload($file['tmp_name'], $name);
+        $stored = \local_fredkicommander\images::store_upload($file['tmp_name'], $name);
+        $info = get_string('imageattached', 'local_fredkicommander');
+        if (\local_fredkicommander\vision::enabled()) {
+            // The vision model reads the image once now; its text goes to FredKI® with the next instructions.
+            \core_php_time_limit::raise(240);
+            try {
+                $read = \local_fredkicommander\vision::describe_attached($stored) !== '';
+                $info = get_string($read ? 'imageread' : 'imagenotread', 'local_fredkicommander');
+            } catch (moodle_exception $e) {
+                $info = get_string('imagenotread', 'local_fredkicommander');
+            }
+        }
         echo json_encode(['name' => $name, 'text' => '', 'chars' => 0, 'shortened' => false,
-            'info' => get_string('imageattached', 'local_fredkicommander'), 'image' => true], JSON_UNESCAPED_UNICODE);
+            'info' => $info, 'image' => true], JSON_UNESCAPED_UNICODE);
         die;
     }
     \core_php_time_limit::raise(120);
