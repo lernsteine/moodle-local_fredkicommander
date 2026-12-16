@@ -1,5 +1,15 @@
 # Changes
 
+## 2.3.14 (2026-12-16)
+
+- Image understanding through FredKI®: new setting "FredKI® agent that reads images". Instead of an own address of an
+  image model, an agent in FredKI® that can read images (like the one used in FredKI® Chat) reads the image. The image
+  goes to FredKI® over its usual connection. Needs FredKI® Chat (local_fredkichat).
+- If an image could not be read, administrators now see the reason (e.g. "The URL is blocked." when Moodle does not
+  allow the port, or "HTTP 404").
+- An address of the image model without a path gets "/v1/chat/completions" (Ollama, vLLM) instead of
+  "/chat/completions".
+
 ## 2.3.13 (2026-12-16)
 
 - Fix: changes to workflow agents (knowledge bases, role prompt, model, chat history, opening message) sent the

@@ -38,5 +38,14 @@ final class vision_test extends \advanced_testcase {
         $this->assertSame('https://gpu.example.com/v1/chat/completions', vision::endpoint());
         set_config('visionendpoint', 'https://gpu.example.com/v1/chat/completions', 'local_fredkicommander');
         $this->assertSame('https://gpu.example.com/v1/chat/completions', vision::endpoint());
+        // Only a server address: OpenAI-compatible servers answer under /v1.
+        set_config('visionendpoint', 'http://llm.example.com:22868', 'local_fredkicommander');
+        $this->assertSame('http://llm.example.com:22868/v1/chat/completions', vision::endpoint());
+        set_config('visionendpoint', 'http://llm.example.com:22868/', 'local_fredkicommander');
+        $this->assertSame('http://llm.example.com:22868/v1/chat/completions', vision::endpoint());
+        // An image agent in FredKI® needs the FredKI® connection.
+        set_config('visionendpoint', '', 'local_fredkicommander');
+        set_config('visionagent', 'Fred Frei Bild', 'local_fredkicommander');
+        $this->assertFalse(vision::enabled());
     }
 }

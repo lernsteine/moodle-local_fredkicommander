@@ -43,7 +43,17 @@ class vision {
      * @return bool
      */
     public static function enabled(): bool {
-        return self::endpoint() !== '';
+        return self::endpoint() !== '' || self::agent_configured();
+    }
+
+    /**
+     * Whether images are read by an agent in FredKI® (through FredKI® Chat, local_fredkichat).
+     *
+     * @return bool
+     */
+    public static function agent_configured(): bool {
+        return trim((string)get_config('local_fredkicommander', 'visionagent')) !== ''
+            && class_exists('\local_fredkichat\client') && fredki\api::configured();
     }
 
     /**
@@ -54,7 +64,9 @@ class vision {
     public static function endpoint(): string {
         $endpoint = rtrim(trim((string)get_config('local_fredkicommander', 'visionendpoint')), '/');
         if ($endpoint !== '' && !preg_match('~/chat/completions$~', $endpoint)) {
-            $endpoint .= '/chat/completions';
+            // Only a server address without a path: OpenAI-compatible servers (Ollama, vLLM) answer under /v1.
+            $path = (string)parse_url($endpoint, PHP_URL_PATH);
+            $endpoint .= ($path === '' || $path === '/') ? '/v1/chat/completions' : '/chat/completions';
         }
         return $endpoint;
     }
@@ -97,10 +109,10 @@ class vision {
             return '';
         }
         [$content, $mimetype] = self::prepare($file);
-        $prompt = 'Read this image for an assistant that helps to configure Moodle and FredKI®. First write down all ' .
-            'visible text exactly as it is shown (error messages, headings, labels, buttons, values of settings). Then ' .
-            'describe in a few sentences what the image shows (e.g. which page or dialog, what is marked or selected). ' .
-            'Answer in the language "' . current_language() . '", at most 400 words, without an introduction.';
+        $prompt = self::prompt();
+        if (self::endpoint() === '') {
+            return self::describe_with_agent($file, $content, $mimetype, $prompt);
+        }
         $body = [
             'model' => trim((string)get_config('local_fredkicommander', 'visionmodel')) ?: 'vision',
             'messages' => [[
@@ -130,10 +142,86 @@ class vision {
         if ($curl->get_errno() || $code < 200 || $code >= 300 || !is_string($text)) {
             debugging('FredKI® Commander: the vision model did not answer (HTTP ' . $code . '): ' .
                 \core_text::substr(trim(strip_tags($response)), 0, 300), DEBUG_DEVELOPER);
-            throw new \moodle_exception('visionfailed', 'local_fredkicommander', '', 'HTTP ' . $code);
+            // The reason helps the administrator: e.g. "The URL is blocked." (port not allowed) or "HTTP 404".
+            $reason = trim((string)$curl->error);
+            if ($reason === '') {
+                $short = \core_text::substr(trim(strip_tags($response)), 0, 120);
+                $reason = 'HTTP ' . $code . ($short !== '' ? ': ' . $short : '');
+            }
+            throw new \moodle_exception('visionfailed', 'local_fredkicommander', '', s($reason));
         }
         // Reasoning models put their thoughts in front of the answer.
         $text = trim((string)preg_replace('~<think>.*?</think>~s', '', $text));
+        return \core_text::substr($text, 0, self::MAXCHARS);
+    }
+
+    /**
+     * What the image model is asked to do.
+     *
+     * @return string
+     */
+    protected static function prompt(): string {
+        return 'Read this image for an assistant that helps to configure Moodle and FredKI®. First write down all ' .
+            'visible text exactly as it is shown (error messages, headings, labels, buttons, values of settings). Then ' .
+            'describe in a few sentences what the image shows (e.g. which page or dialog, what is marked or selected). ' .
+            'Answer in the language "' . current_language() . '", at most 400 words, without an introduction.';
+    }
+
+    /**
+     * Asks an agent in FredKI® that can read images (via FredKI® Chat): the image is uploaded into a new chat of
+     * this agent, together with the question. FredKI® uses its own image model for it.
+     *
+     * @param \stored_file $file
+     * @param string $content image as it is sent
+     * @param string $mimetype
+     * @param string $prompt
+     * @return string
+     */
+    protected static function describe_with_agent(
+        \stored_file $file,
+        string $content,
+        string $mimetype,
+        string $prompt
+    ): string {
+        if (!self::agent_configured()) {
+            return '';
+        }
+        $api = fredki\api::get();
+        $wanted = trim((string)get_config('local_fredkicommander', 'visionagent'));
+        $lower = \core_text::strtolower($wanted);
+        $agentid = '';
+        foreach ($api->agents() as $id => $agent) {
+            if ((string)$id === $wanted || \core_text::strtolower(trim((string)($agent['name'] ?? ''))) === $lower) {
+                $agentid = (string)$id;
+                break;
+            }
+        }
+        if ($agentid === '') {
+            $reason = get_string('visionagentmissing', 'local_fredkicommander', s($wanted));
+            throw new \moodle_exception('visionfailed', 'local_fredkicommander', '', $reason);
+        }
+        $token = $api->access_token($agentid);
+        if ($token === '') {
+            $reason = get_string('visionagentnoaccess', 'local_fredkicommander', s($wanted));
+            throw new \moodle_exception('visionfailed', 'local_fredkicommander', '', $reason);
+        }
+        $extensions = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+        $extension = $extensions[$mimetype] ?? 'png';
+        $path = make_request_directory() . '/image.' . $extension;
+        file_put_contents($path, $content);
+        $text = '';
+        $client = new \local_fredkichat\client(fredki\api::baseurl(), $token);
+        $state = $client->open_session();
+        $client->stream_message($state['bearer'], $state['chatid'], $prompt, function ($chunk) use (&$text): void {
+            $text .= (string)$chunk;
+        }, function (): void {
+        }, [['path' => $path, 'name' => pathinfo($file->get_filename(), PATHINFO_FILENAME) . '.' . $extension,
+            'mimetype' => $mimetype]]);
+        $text = trim((string)preg_replace('~<think>.*?</think>~s', '', $text));
+        if ($text === '') {
+            $reason = get_string('visionagentempty', 'local_fredkicommander', s($wanted));
+            throw new \moodle_exception('visionfailed', 'local_fredkicommander', '', $reason);
+        }
         return \core_text::substr($text, 0, self::MAXCHARS);
     }
 

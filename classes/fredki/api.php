@@ -949,6 +949,20 @@ class api {
     }
 
     /**
+     * The access token of an agent for its chat (the chat must be switched on for the agent).
+     *
+     * @param string $agentid
+     * @return string '' if the chat of the agent is switched off
+     */
+    public function access_token(string $agentid): string {
+        $data = $this->request('GET', $this->ws('application/' . rawurlencode($agentid) . '/access_token'));
+        if (!is_array($data) || (array_key_exists('is_active', $data) && empty($data['is_active']))) {
+            return '';
+        }
+        return trim((string)($data['access_token'] ?? ''));
+    }
+
+    /**
      * Whether an agent may be used with API keys (since FredKI® 3 this is off unless switched on).
      *
      * @param string $agentid

@@ -63,6 +63,10 @@ try {
                 $info = get_string($read ? 'imageread' : 'imagenotread', 'local_fredkicommander');
             } catch (moodle_exception $e) {
                 $info = get_string('imagenotread', 'local_fredkicommander');
+                // Administrators see why, so they can fix the settings of the image model.
+                if (has_capability('moodle/site:config', context_system::instance())) {
+                    $info .= ' ' . get_string('imagenotreadreason', 'local_fredkicommander', $e->getMessage());
+                }
             }
         }
         echo json_encode(['name' => $name, 'text' => '', 'chars' => 0, 'shortened' => false,
