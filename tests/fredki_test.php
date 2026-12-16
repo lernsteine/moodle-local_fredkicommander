@@ -187,6 +187,7 @@ final class fredki_test extends \advanced_testcase {
             ['tool' => 'fredki_create_api_key', 'args' => ['agentid' => '$1.id']],
         ];
         $results = plan::execute(\context_system::instance(), $plan, 'fredki');
+        $this->assertTrue($results[0]['ok'], $results[0]['error']);
         $this->assertTrue($results[1]['ok'], $results[1]['error']);
         $id = array_key_last($this->fake->apps);
         $this->assertSame(['k2', 'k1'], $this->fake->apps[$id]['knowledge']);
