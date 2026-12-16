@@ -900,6 +900,26 @@ export const init = async(config) => {
 
     attachbutton.addEventListener('click', () => fileinput.click());
     fileinput.addEventListener('change', () => uploadDocument(fileinput.files[0]));
+    // Paste an image (e.g. a screenshot) or a copied file into the input field. Text keeps its normal paste:
+    // Word or Excel also put a picture of the copied text into the clipboard.
+    input.addEventListener('paste', (e) => {
+        const data = e.clipboardData;
+        if (!data || (data.getData('text/plain') || '').trim() !== '') {
+            return;
+        }
+        const file = Array.from(data.files || []).find((f) => f && f.size > 0);
+        if (!file) {
+            return;
+        }
+        e.preventDefault();
+        let name = file.name;
+        if (!name || /^image\.(png|jpe?g|gif|webp)$/i.test(name)) {
+            const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+            const ext = ((file.type || '').split('/')[1] || 'png').replace('jpeg', 'jpg');
+            name = 'image-' + stamp + '.' + ext;
+        }
+        uploadDocument(new File([file], name, {type: file.type}));
+    });
     root.querySelector('[data-action="removedocument"]').addEventListener('click', removeDocument);
     shell.addEventListener('dragover', (e) => {
         if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {

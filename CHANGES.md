@@ -1,5 +1,10 @@
 # Changes
 
+## 2.3.9 (2026-12-16)
+
+- Images can be pasted into the chat with Ctrl+V (e.g. a screenshot or an image copied in the browser). They are
+  attached like an image chosen with the paper clip. Copied text keeps its normal paste.
+
 ## 2.3.8 (2026-12-16)
 
 - Fix: a new book or glossary is created without contents when the user asks for it ("ohne Inhalte", "leer",
