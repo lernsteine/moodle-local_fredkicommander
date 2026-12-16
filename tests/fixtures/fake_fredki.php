@@ -102,6 +102,9 @@ class fake_fredki {
         return $app;
     }
 
+    /** @var string body of the request being answered, as sent */
+    public $lastbody = '';
+
     /**
      * Handles one request (used as api::$transport).
      *
@@ -116,6 +119,7 @@ class fake_fredki {
         parse_str($parts['query'] ?? '', $query);
         $path = preg_replace('~^/admin/api/~', '', $parts['path']);
         $data = $body === null ? [] : (json_decode($body, true) ?: []);
+        $this->lastbody = (string)$body;
         if ($path === 'user/login') {
             return $this->ok(['token' => 'T']);
         }
@@ -190,7 +194,7 @@ class fake_fredki {
         }
         if ($method === 'POST' && $path === 'application') {
             // Like FredKI®: settings of the model must be an object, never a list.
-            if (preg_match('~"model_params_setting":\[~', (string)$body)) {
+            if (preg_match('~"model_params_setting":\[~', $this->lastbody)) {
                 return [400, json_encode(['code' => 400,
                     'message' => 'Model parameters:Expected a dictionary of items but got type "list".'])];
             }
