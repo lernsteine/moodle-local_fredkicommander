@@ -242,4 +242,26 @@ final class fredki_test extends \advanced_testcase {
         $this->expectExceptionMessage('Kunde X');
         $this->tool('fredki_overview')->run([]);
     }
+
+    /**
+     * Values of AI chat nodes are found and changed, also inside loops; an empty model setting is sent as an object.
+     */
+    public function test_workflow_nodes(): void {
+        $inner = ['id' => 'c2', 'type' => api::CHATNODE, 'properties' => ['stepName' => 'Loop AI',
+            'node_data' => ['system' => 'inner']]];
+        $workflow = ['nodes' => [
+            ['id' => 'b', 'type' => api::BASENODE, 'properties' => ['node_data' => ['prologue' => 'Hi']]],
+            ['id' => 'c1', 'type' => api::CHATNODE, 'properties' => ['stepName' => 'AI Chat',
+                'node_data' => ['system' => 'old', 'dialogue_number' => 1]]],
+            ['id' => 'l', 'type' => 'loop-node', 'properties' => ['node_data' => ['loop_body' => ['nodes' => [$inner]]]]],
+        ]];
+        $nodes = api::nodes_of_type($workflow, api::CHATNODE);
+        $this->assertSame(['AI Chat', 'Loop AI'], array_map([api::class, 'node_name'], $nodes));
+        $found = false;
+        $changed = api::set_node_value($workflow, 'c2', 'system', 'new', $found);
+        $this->assertTrue($found);
+        $this->assertSame('new', api::nodes_of_type($changed, api::CHATNODE)[1]['properties']['node_data']['system']);
+        $this->assertSame('old', api::nodes_of_type($changed, api::CHATNODE)[0]['properties']['node_data']['system']);
+        $this->assertSame('{}', json_encode(api::model_setting_object(['default_model_setting' => []])));
+    }
 }

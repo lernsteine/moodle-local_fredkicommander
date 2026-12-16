@@ -16,6 +16,7 @@
 
 namespace local_fredkicommander\tool;
 
+use local_fredkicommander\fredki\api;
 use moodle_exception;
 
 /**
@@ -44,8 +45,9 @@ class fredki_update_agent extends fredki_base {
     public function description(): string {
         return 'Change one setting of an agent: "name", "description", "systemprompt" (role prompt), "prologue" ' .
             '(opening message), "model" (name of the AI model) or "history" (number of earlier messages). Workflow ' .
-            'agents: only name and description. Read the current settings with fredki_agent_settings first when you ' .
-            'change a prompt, and send the complete new text. The agent is published again afterwards.';
+            'agents: the role prompt, model and history are set in an AI chat node; if the workflow has several, give ' .
+            '"node" (its name from fredki_agent_settings). Read the current settings with fredki_agent_settings first ' .
+            'when you change a prompt, and send the complete new text. The agent is published again afterwards.';
     }
 
     /**
@@ -58,6 +60,7 @@ class fredki_update_agent extends fredki_base {
             'agentid' => [PARAM_ALPHANUMEXT, true, 'id of the agent'],
             'field' => [PARAM_ALPHA, true, implode(', ', array_keys(self::FIELDS))],
             'value' => [PARAM_RAW, true, 'new value'],
+            'node' => [PARAM_TEXT, false, 'workflow agents: name or id of the AI chat node (only if there are several)'],
         ];
     }
 
@@ -74,10 +77,10 @@ class fredki_update_agent extends fredki_base {
             throw new moodle_exception('invalidarg', 'local_fredkicommander', '', 'field');
         }
         $agent = $this->api()->agent($args['agentid']);
-        if (self::FIELDS[$field] && ($agent['type'] ?? 'SIMPLE') !== 'SIMPLE') {
-            throw new moodle_exception('fredkiworkflowfield', 'local_fredkicommander');
-        }
         $value = trim((string)$args['value']);
+        if (self::FIELDS[$field] && ($agent['type'] ?? 'SIMPLE') !== 'SIMPLE') {
+            return $this->workflow_changes($agent, $field, $value, trim((string)($args['node'] ?? '')));
+        }
         switch ($field) {
             case 'name':
                 if ($value === '' || \core_text::strlen($value) > 64) {
@@ -103,6 +106,48 @@ class fredki_update_agent extends fredki_base {
                     ['dialogue_number' => (int)($agent['dialogue_number'] ?? 0)], $agent];
         }
         throw new moodle_exception('invalidarg', 'local_fredkicommander', '', 'field');
+    }
+
+    /**
+     * The change of a workflow agent: one value in its AI chat node (or the opening message in the start node).
+     *
+     * @param array $agent
+     * @param string $field systemprompt, model, history or prologue
+     * @param string $value
+     * @param string $nodename name or id of the AI chat node, '' if there is only one
+     * @return array [changes, old values, agent detail]
+     */
+    protected function workflow_changes(array $agent, string $field, string $value, string $nodename): array {
+        $workflow = is_array($agent['work_flow'] ?? null) ? $agent['work_flow'] : [];
+        if ($field === 'prologue') {
+            $nodes = api::nodes_of_type($workflow, api::BASENODE);
+            $key = 'prologue';
+            $new = $value;
+        } else {
+            $nodes = api::nodes_of_type($workflow, api::CHATNODE);
+            if ($nodename !== '') {
+                $nodes = array_values(array_filter($nodes, fn($n) => (string)($n['id'] ?? '') === $nodename
+                    || \core_text::strtolower(api::node_name($n)) === \core_text::strtolower($nodename)));
+            }
+            if (count($nodes) > 1) {
+                throw new moodle_exception(
+                    'fredkiworkflowchoose',
+                    'local_fredkicommander',
+                    '',
+                    implode(', ', array_map(fn($n) => '"' . api::node_name($n) . '"', $nodes))
+                );
+            }
+            $key = ['systemprompt' => 'system', 'model' => 'model_id', 'history' => 'dialogue_number'][$field];
+            $new = $field === 'model' ? $this->api()->model_id('LLM', $value)
+                : ($field === 'history' ? max(0, min(1024, (int)$value)) : $value);
+        }
+        if (count($nodes) !== 1) {
+            throw new moodle_exception('fredkiworkflownochat', 'local_fredkicommander');
+        }
+        $nodeid = (string)($nodes[0]['id'] ?? '');
+        $old = $nodes[0]['properties']['node_data'][$key] ?? ($key === 'dialogue_number' ? 0 : '');
+        $changed = api::set_node_value($workflow, $nodeid, $key, $new);
+        return [['work_flow' => $changed], ['node' => $nodeid, 'key' => $key, 'value' => $old], $agent];
     }
 
     /**
@@ -144,6 +189,17 @@ class fredki_update_agent extends fredki_base {
     public function revert(array $undo): void {
         $this->require_fredki();
         $changes = $undo['changes'];
+        if (isset($changes['node'], $changes['key'])) {
+            // Workflow agent: set the old value in the current workflow, so later changes elsewhere are kept.
+            $agent = $this->api()->agent((string)$undo['agentid']);
+            $workflow = is_array($agent['work_flow'] ?? null) ? $agent['work_flow'] : [];
+            $changes = ['work_flow' => api::set_node_value(
+                $workflow,
+                (string)$changes['node'],
+                (string)$changes['key'],
+                $changes['value']
+            )];
+        }
         if (array_key_exists('model_id', $changes) && $changes['model_id'] === '') {
             $changes['model_id'] = null;
         }

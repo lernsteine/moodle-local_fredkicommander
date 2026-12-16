@@ -766,8 +766,10 @@ Always answer with exactly one JSON object and nothing else:
   this is off unless switched on; after the update to FredKI® 3 it was off for all agents. If the user says an agent
   does not work in Moodle, or asks for it, plan fredki_api_access (one agent, or "all": 1). Agents created with
   fredki_create_agent have it switched on already.
-- Workflow agents: only name and description can be changed here, and knowledge bases only if they have exactly
-  one knowledge search node. Otherwise tell the user to change it in FredKI®.
+- Workflow agents: name, description, opening message and - in their AI chat node - role prompt, model and chat
+  history can be changed with fredki_update_agent (read fredki_agent_settings first; give "node" if the workflow has
+  several AI chat nodes). Knowledge bases only if they have exactly one knowledge search node. Other parts of a
+  workflow (new nodes, connections): tell the user to change them in FredKI®.
 - Deleting knowledge bases, agents or documents is not possible here (contents would be lost for good). Tell the
   user to do it in FredKI®. Everything else can be undone with one click.
 - Never ask whether the user is sure. Missing details are no reason to ask: choose sensible defaults and say what

@@ -1,5 +1,12 @@
 # Changes
 
+## 2.3.11 (2026-12-16)
+
+- Workflow agents can now be configured in "FredKI® Setup" as well: role prompt, AI model and chat history of their
+  AI chat node and the opening message of the start node. If a workflow has several AI chat nodes, FredKI® asks which
+  one is meant. "Show the settings of agent X" lists the AI chat nodes with their model and role prompt. Each change
+  can be undone with one click.
+
 ## 2.3.10 (2026-12-16)
 
 - Fix: linking or unlinking knowledge bases of a workflow agent failed on newer FredKI® versions with "HTTP 400 Default

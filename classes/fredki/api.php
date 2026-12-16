@@ -38,6 +38,12 @@ class api {
     /** Node type of the knowledge search in a workflow agent. */
     const SEARCHNODE = 'search-knowledge-node';
 
+    /** Type of the AI chat nodes in a workflow. */
+    const CHATNODE = 'ai-chat-node';
+
+    /** Type of the start node of a workflow (holds the opening message). */
+    const BASENODE = 'base-node';
+
     /** @var api|null one instance per request */
     protected static $instance = null;
 
@@ -567,6 +573,65 @@ class api {
     }
 
     /**
+     * Nodes of one type in a workflow (also inside loops).
+     *
+     * @param mixed $workflow
+     * @param string $type node type, e.g. self::CHATNODE
+     * @return array
+     */
+    public static function nodes_of_type($workflow, string $type): array {
+        $found = [];
+        foreach ((is_array($workflow) ? ($workflow['nodes'] ?? []) : []) as $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            if (($node['type'] ?? '') === $type) {
+                $found[] = $node;
+            }
+            if (($node['type'] ?? '') === 'loop-node') {
+                $found = array_merge($found, self::nodes_of_type($node['properties']['node_data']['loop_body'] ?? [], $type));
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * Name of a workflow node as shown in FredKI®.
+     *
+     * @param array $node
+     * @return string
+     */
+    public static function node_name(array $node): string {
+        return (string)($node['properties']['stepName'] ?? $node['properties']['node_data']['name'] ?? $node['id'] ?? '');
+    }
+
+    /**
+     * Sets one value in the data of a workflow node (also inside loops).
+     *
+     * @param array $workflow
+     * @param string $nodeid
+     * @param string $key
+     * @param mixed $value
+     * @param bool $found set to true when the node was found
+     * @return array changed workflow
+     */
+    public static function set_node_value(array $workflow, string $nodeid, string $key, $value, bool &$found = false): array {
+        foreach (($workflow['nodes'] ?? []) as $i => $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            if ((string)($node['id'] ?? '') === $nodeid) {
+                $workflow['nodes'][$i]['properties']['node_data'][$key] = $value;
+                $found = true;
+            } else if (($node['type'] ?? '') === 'loop-node' && is_array($node['properties']['node_data']['loop_body'] ?? null)) {
+                $workflow['nodes'][$i]['properties']['node_data']['loop_body'] =
+                    self::set_node_value($node['properties']['node_data']['loop_body'], $nodeid, $key, $value, $found);
+            }
+        }
+        return $workflow;
+    }
+
+    /**
      * Knowledge search nodes of a workflow (also inside loops).
      *
      * @param mixed $workflow
@@ -615,10 +680,7 @@ class api {
             }
             $body = ['work_flow' => $workflow];
             if (isset($agent['default_model_setting']) && is_array($agent['default_model_setting'])) {
-                // FredKI® expects an object here. An empty object comes back from json_decode() as an empty
-                // PHP array and would be sent as a list ("[]"), which newer FredKI® versions refuse.
-                $setting = $agent['default_model_setting'];
-                $body['default_model_setting'] = ($setting === [] || array_is_list($setting)) ? new \stdClass() : $setting;
+                $body['default_model_setting'] = self::model_setting_object($agent);
             }
             $this->request('PUT', $this->ws('application/' . rawurlencode($agentid)), $body);
         }
@@ -638,8 +700,25 @@ class api {
         if (($agent['type'] ?? 'SIMPLE') === 'SIMPLE' && array_diff(array_keys($changes), ['name', 'desc', 'prologue'])) {
             $changes['knowledge_id_list'] = self::linked($agent);
         }
+        if (isset($changes['work_flow'])) {
+            $changes['default_model_setting'] = self::model_setting_object($agent);
+        }
         $this->request('PUT', $this->ws('application/' . rawurlencode($agentid)), $changes);
         $this->publish($agentid);
+    }
+
+    /**
+     * The default model setting of a workflow agent as it must be sent back.
+     *
+     * FredKI® expects an object here. An empty object comes back from json_decode() as an empty PHP array and would be
+     * sent as a list ("[]"), which newer FredKI® versions refuse.
+     *
+     * @param array $agent
+     * @return array|\stdClass
+     */
+    public static function model_setting_object(array $agent) {
+        $setting = is_array($agent['default_model_setting'] ?? null) ? $agent['default_model_setting'] : [];
+        return ($setting === [] || array_is_list($setting)) ? new \stdClass() : $setting;
     }
 
     /**

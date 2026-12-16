@@ -97,9 +97,23 @@ class fredki_agent_settings extends fredki_base {
             $result['opening_message'] = shorten_text((string)($agent['prologue'] ?? ''), 1000);
             $result['chat_history'] = (int)($agent['dialogue_number'] ?? 0);
         } else {
-            $result['note'] = 'Workflow agent: prompts and models are set in the workflow in FredKI®. ' .
-                'Knowledge bases can only be changed if it has exactly one knowledge search node.';
-            $result['knowledge_search_nodes'] = count(api::search_nodes($agent['work_flow'] ?? []));
+            $workflow = $agent['work_flow'] ?? [];
+            $result['note'] = 'Workflow agent: role prompt, model and chat history belong to its AI chat nodes and can ' .
+                'be changed with fredki_update_agent (give "node" if there are several). Knowledge bases can only be ' .
+                'changed if it has exactly one knowledge search node.';
+            $result['ai_chat_nodes'] = array_map(function ($node) use ($models) {
+                $data = $node['properties']['node_data'] ?? [];
+                $modelid = (string)($data['model_id'] ?? '');
+                return [
+                    'node' => api::node_name($node),
+                    'model' => $modelid !== '' ? (string)($models[$modelid]['name'] ?? $modelid) : '',
+                    'role_prompt' => shorten_text((string)($data['system'] ?? ''), 2000),
+                    'chat_history' => (int)($data['dialogue_number'] ?? 0),
+                ];
+            }, api::nodes_of_type($workflow, api::CHATNODE));
+            $start = api::nodes_of_type($workflow, api::BASENODE);
+            $result['opening_message'] = shorten_text((string)($start[0]['properties']['node_data']['prologue'] ?? ''), 1000);
+            $result['knowledge_search_nodes'] = count(api::search_nodes($workflow));
         }
         $result['models_available'] = array_values(array_map(fn($m) => (string)$m['name'], $models));
         return ['result' => $result, 'summary' => '', 'undo' => null];
