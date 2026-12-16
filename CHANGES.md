@@ -1,5 +1,12 @@
 # Changes
 
+## 2.3.8 (2026-12-16)
+
+- Fix: a new book or glossary is created without contents when the user asks for it ("ohne Inhalte", "leer",
+  "empty"). Before, Moodle completed such a plan with contents written from a document that was still attached from an
+  earlier instruction, and the word "Buch" alone already counted as a request for chapters. An attached document is
+  now only used for a book or glossary when the instruction asks for contents from it.
+
 ## 2.3.7 (2026-12-16)
 
 - The chat switches to the right area by itself: if an instruction belongs to another area the user may work in

@@ -540,13 +540,15 @@ class agent {
      * @return array|null [type, content tool] or null
      */
     protected function empty_activity($plan, string $message, bool $hasdocument): ?array {
-        if (!is_array($plan)) {
+        if (!is_array($plan) || self::wants_empty($message)) {
             return null;
         }
+        // Only words for the contents count, not the name of the activity itself: "Lege ein Buch an" asks for a
+        // book, not for chapters. A quiz is never meant to be empty, so the quiz words stay.
         $contents = [
             'quiz' => ['add_quiz_questions', '~frage|question|quiz|test~iu'],
-            'glossary' => ['add_glossary_entries', '~eintr|entr|begriff|term|glossar~iu'],
-            'book' => ['add_book_chapters', '~kapitel|chapter|inhalt|content|buch|book~iu'],
+            'glossary' => ['add_glossary_entries', '~eintr|entr|begriff|\\bterms?\\b~iu'],
+            'book' => ['add_book_chapters', '~kapitel|chapter~iu'],
         ];
         $tools = [];
         $new = [];
@@ -560,7 +562,9 @@ class agent {
         }
         foreach ($new as $type) {
             [$tool, $words] = $contents[$type];
-            if (isset($this->tools[$tool]) && !in_array($tool, $tools, true) && ($hasdocument || preg_match($words, $message))) {
+            // An attached document alone is no reason: it may still be attached from an earlier instruction.
+            $fromdocument = $hasdocument && ($type === 'quiz' || preg_match(self::FROMDOCUMENT, $message));
+            if (isset($this->tools[$tool]) && !in_array($tool, $tools, true) && ($fromdocument || preg_match($words, $message))) {
                 return [$type, $tool];
             }
         }
@@ -638,6 +642,9 @@ Always answer with exactly one JSON object and nothing else:
   A new glossary or book with contents: add_activity first, then the content tool with "cmid": "\$1.cmid", in the
   same plan. With an attached document use "count" (and "focus") instead of writing glossary entries or book chapters
   yourself; Moodle writes them from the document step by step. Never tell the user to do this manually.
+  A new glossary or book WITHOUT contents ("ohne Inhalte", "leer", "empty", or no contents asked for): only
+  add_activity, no content tool, also when a document is attached. Use the attached document only when the user asks
+  for contents from it.
 - Never invent contents you do not have: no example addresses, no "insert the URL here", no placeholders of any kind.
   If you cannot do what the user wants, say so plainly in "reply" (no plan) and say what is possible instead. Never
   say "done" for something you did not really do.
@@ -779,6 +786,23 @@ Always answer with exactly one JSON object and nothing else:
 ### Tools
 {$this->json($tools)}
 TXT;
+    }
+
+    /** Words that ask for contents from the attached document. */
+    const FROMDOCUMENT = '~dokument|document|datei|\\bfile\\b|daraus|\\bpdf\\b|anhang|attachment~iu';
+
+    /** Words that ask for an activity without contents. */
+    const EMPTYWORDS = '~\\bohne\\s+(?:\\w+\\s+)?(?:inhalt|kapitel|eintr|begriff|text)|\\bleer|\\bempty\\b|' .
+        '\\bwithout\\s+(?:\\w+\\s+)?(?:content|chapter|entr|text)|\\bno\\s+(?:content|chapters|entries)~iu';
+
+    /**
+     * Whether the user asks for an activity without contents ("ohne Inhalte", "leer", "empty").
+     *
+     * @param string $message instruction of the user
+     * @return bool
+     */
+    public static function wants_empty(string $message): bool {
+        return (bool)preg_match(self::EMPTYWORDS, $message);
     }
 
     /** Words of an instruction that say nothing about which part of a document is meant. */

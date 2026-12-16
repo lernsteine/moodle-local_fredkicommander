@@ -69,4 +69,15 @@ final class agent_test extends \basic_testcase {
         $this->assertSame([], $answer['read']);
         $this->assertSame([], $answer['plan']);
     }
+
+    /**
+     * "Ohne Inhalte", "leer" or "empty" ask for an activity without contents.
+     */
+    public function test_wants_empty(): void {
+        $this->assertTrue(agent::wants_empty('Lege ein Buch "frisch luft" an ohne Inhalte'));
+        $this->assertTrue(agent::wants_empty('Lege ein leeres Glossar an'));
+        $this->assertTrue(agent::wants_empty('Create an empty book'));
+        $this->assertFalse(agent::wants_empty('Lege ein Buch frisch luft an'));
+        $this->assertFalse(agent::wants_empty('Buch mit 5 Kapiteln aus dem Dokument'));
+    }
 }
