@@ -22,15 +22,19 @@
     Example context (json):
     {
         "contextid": 1,
+        "area": "",
         "embedded": false,
         "configured": true,
         "intro": "What should I set up in Moodle for you?",
+        "introhtml": "What should I set up in Moodle for you?",
         "scopelabel": "Website",
         "scopename": "Website",
         "hasscopes": true,
         "scopes": [
-            {"contextid": 2, "label": "This course", "divider": "Course A", "active": true},
-            {"contextid": 1, "label": "Website", "divider": "Website", "active": false}
+            {"contextid": 2, "area": "", "labelhtml": "This course", "divider": "Course A", "active": true},
+            {"contextid": 1, "area": "", "labelhtml": "Website", "divider": "Website", "active": false},
+            {"contextid": 1, "area": "fredki", "labelhtml": "FredKI<sup>®</sup> Setup", "divider": "FredKI® Setup",
+                "active": false}
         ],
         "logurl": "https://example.com/local/fredkicommander/log.php",
         "settingsurl": ""
@@ -78,7 +82,7 @@
         <div class="fka-messages" data-region="messages" aria-live="polite">
             <div class="fka-empty" data-region="empty">
                 <div class="fka-avatar fka-avatar-lg" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z"/></svg></div>
-                <p class="fka-empty-text">{{intro}}</p>
+                <p class="fka-empty-text" data-region="introtext">{{{introhtml}}}</p>
             </div>
         </div>
         <div class="fka-scopebar">
@@ -87,14 +91,14 @@
             <div class="fka-scope-tabs" role="group">
                 {{#scopes}}
                 <button type="button" class="fka-scope-tab{{#active}} active{{/active}}" data-action="scope"
-                    data-contextid="{{contextid}}" data-label="{{divider}}"
-                    aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}">{{label}}</button>
+                    data-contextid="{{contextid}}" data-area="{{area}}" data-label="{{divider}}" data-intro="{{intro}}"
+                    aria-pressed="{{#active}}true{{/active}}{{^active}}false{{/active}}">{{{labelhtml}}}</button>
                 {{/scopes}}
             </div>
             {{/hasscopes}}
             {{^hasscopes}}
             <div class="fka-scope-tabs fka-scope-fixed">
-                <span class="fka-scope-tab active">{{scopename}}</span>
+                <span class="fka-scope-tab active">{{{scopename}}}</span>
             </div>
             {{/hasscopes}}
         </div>

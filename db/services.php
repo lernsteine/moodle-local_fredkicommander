@@ -25,6 +25,14 @@
 defined('MOODLE_INTERNAL') || die();
 
 $functions = [
+    'local_fredkicommander_fredki_check' => [
+        'classname' => \local_fredkicommander\external\fredki_check::class,
+        'description' => 'Check the connection to FredKI® and list its folders and models (settings page).',
+        'type' => 'read',
+        'ajax' => true,
+        'loginrequired' => true,
+        'capabilities' => 'moodle/site:config',
+    ],
     'local_fredkicommander_chat' => [
         'classname' => \local_fredkicommander\external\chat::class,
         'description' => 'Send an instruction to FredKI, get a reply and a plan (carried out right away if configured).',

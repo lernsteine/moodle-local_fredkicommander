@@ -1,5 +1,75 @@
 # Changes
 
+## 2.3.5 (2026-12-14)
+
+- The area for setting up FredKI® is now called "FredKI® Setup" (was "FredKI® Agent"), so it is not mixed up with
+  the blocks "FredKI® The Agent", "Flex Agent" and "Team Agents".
+
+## 2.3.4 (2026-12-14)
+
+- add_block finds blocks also by the name shown in Moodle or a short form ("Flex Agent", "FlexAgent" ->
+  fredkiflexagent). If no single block matches, FredKI® gets the list of installed blocks and chooses again.
+
+## 2.3.3 (2026-12-14)
+
+- New agents created by FredKI® Commander get "Zugriff über Backend-API" (API key access) switched on right away,
+  so they can be used from Moodle with a key created later in FredKI® (FredKI® 3 switches it off for new agents).
+
+## 2.3.2 (2026-12-14)
+
+- FredKI® 3: agents answer API keys only if "API key access" is switched on, and the update switched it off for all
+  existing agents. FredKI® Commander now says so clearly when its own agent refuses the key.
+- New tool fredki_api_access in the FredKI® chat: switch API key access on (or off) for one agent or for all agents
+  of the area; can be undone. fredki_overview shows "api_key_access" for every agent.
+- Error messages of FredKI® are shown readably (in English) instead of escaped JSON.
+
+## 2.3.1 (2026-12-14)
+
+- "Check connection" stays usable after a check (it stayed disabled).
+- Models are read from the same list FredKI® uses for agents (own and shared models). If AI models, embedding
+  models or folders are missing, the check says that the service account may lack rights in FredKI®.
+
+## 2.3.0 (2026-12-14)
+
+- Transfer course contents into FredKI® on request, with the activity "FredKI® course data"
+  (mod_fredkicourseimport, if installed):
+  - FredKI® chat (administrators, managers): "Transfer this course into a new knowledge base" creates the knowledge
+    base, gives the course the activity with this knowledge base (hidden from participants) and starts the transfer
+    in the background. Undo deletes the activity, which also removes its contents from FredKI®.
+  - Course chat (trainers): "Update the knowledge base of this course" starts the transfer again, but only into the
+    knowledge base the course was given. Trainers cannot choose or create knowledge bases.
+  - New read tool course_data_status: knowledge base of a course, documents in FredKI®, waiting, errors, last result.
+- The activity logs in with the service account; the login is kept for the main administrator, never for the trainer.
+- The FredKI® chat knows the course it was opened in ("this course").
+
+## 2.2.3 (2026-12-14)
+
+- Broken JSON from the AI model (e.g. a missing quote) is no longer shown as raw text: FredKI® is asked once more,
+  and if the answer is still broken, only the readable reply is shown.
+
+## 2.2.2 (2026-12-14)
+
+- The text in the middle of an empty chat follows the area that is switched on: "This course", "Website" or
+  "FredKI® Agent" each say what can be set up there.
+
+## 2.2.1 (2026-12-14)
+
+- Settings of the FredKI® chat: new button "Check connection". It logs in with the address and account entered
+  (also before saving) and fills lists to choose the area (folder) and the models. Folders that exist only under
+  knowledge bases or only under agents are marked. With saved access data the lists are filled right away.
+
+## 2.2.0 (2026-12-14)
+
+- New area "FredKI® Agent" next to "This course" and "Website": set up FredKI® itself by instruction. Create
+  knowledge bases and agents, connect knowledge bases with agents, change name, description, role prompt, opening
+  message, model and history of an agent, and create API keys for the FredKI® plugins.
+- Moodle looks up the agents and knowledge bases (and which agent uses which knowledge base) before FredKI® is
+  asked, so instructions like "connect the new knowledge base with the agent Lernbegleiter" work without ids.
+- Works with a service account in FredKI®, limited to the folder (area) of the site. New capability
+  `local/fredkicommander:fredki` (managers). Agents are published after changes (setting).
+- Every change can be undone. Existing knowledge bases, agents and documents cannot be deleted from Moodle.
+- API keys are shown once; the change log keeps only their beginning and they never go back to the AI model.
+
 ## 2.1.7 (2026-12-14)
 
 - Added the LICENSE file (GNU GPL v3) in the plugin root.

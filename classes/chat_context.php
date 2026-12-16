@@ -30,11 +30,28 @@ class chat_context {
     /**
      * Returns the chat context after all checks (login must already be done).
      *
+     * Whether the FredKI® chat may be offered: see {@see self::fredki_available()}.
+     *
      * @param int $contextid
+     * @param string $area '' for Moodle, 'fredki' for the FredKI® chat
      * @return context
      */
-    public static function get(int $contextid): context {
+    public static function get(int $contextid, string $area = ''): context {
         $context = context::instance_by_id($contextid);
+        if ($area === tool\base::SCOPE_FREDKI) {
+            // The FredKI® chat belongs to the whole site and has its own capability.
+            if ($context->contextlevel != CONTEXT_SYSTEM) {
+                throw new moodle_exception('invalidcontext', 'local_fredkicommander');
+            }
+            if (!fredki\api::configured()) {
+                throw new moodle_exception('fredkinotconfigured', 'local_fredkicommander');
+            }
+            require_capability(tool\fredki_base::CAPABILITY, $context);
+            return $context;
+        }
+        if ($area !== '') {
+            throw new moodle_exception('invalidarg', 'local_fredkicommander', '', 'area');
+        }
         if ($context->contextlevel == CONTEXT_COURSE) {
             if ($context->instanceid == SITEID || !get_config('local_fredkicommander', 'coursechat')) {
                 throw new moodle_exception('coursechatdisabled', 'local_fredkicommander');
@@ -44,5 +61,15 @@ class chat_context {
         }
         require_capability('local/fredkicommander:use', $context);
         return $context;
+    }
+
+    /**
+     * Whether the current user may use the FredKI® chat (knowledge bases and agents in FredKI®).
+     *
+     * @return bool
+     */
+    public static function fredki_available(): bool {
+        return fredki\api::configured()
+            && has_capability(tool\fredki_base::CAPABILITY, \context_system::instance());
     }
 }

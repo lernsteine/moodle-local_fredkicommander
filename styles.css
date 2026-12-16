@@ -394,6 +394,21 @@
     margin: 0.5rem 0.75rem -0.25rem;
 }
 
+.local-fredkicommander .fka-scope-tab {
+    white-space: nowrap;
+}
+
+.local-fredkicommander .fka-scope-tab sup,
+.local-fredkicommander .fka-empty-text sup {
+    font-size: 0.6em;
+    line-height: 0;
+}
+
+/* Three areas (course, website, FredKI®) in the narrow slide-in panel. */
+.local-fredkicommander.fka-embedded .fka-scope-tab {
+    padding: 0.15rem 0.55rem;
+}
+
 .local-fredkicommander .fka-composer {
     display: flex;
     align-items: flex-end;

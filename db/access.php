@@ -38,6 +38,15 @@ $capabilities = [
             'editingteacher' => CAP_ALLOW,
         ],
     ],
+    // Set up FredKI® from Moodle: knowledge bases and agents in the area of this site (service account).
+    'local/fredkicommander:fredki' => [
+        'riskbitmask' => RISK_CONFIG | RISK_DATALOSS,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
     // View the change log of all users and revert their changes.
     'local/fredkicommander:viewlog' => [
         'riskbitmask' => RISK_CONFIG | RISK_PERSONAL,

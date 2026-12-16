@@ -79,9 +79,10 @@ class plan {
      *
      * @param context $chat
      * @param array $plan [['tool' => ..., 'args' => [...]], ...]
+     * @param string $area '' for Moodle, 'fredki' for the FredKI® chat
      * @return array results per step
      */
-    public static function execute(context $chat, array $plan): array {
+    public static function execute(context $chat, array $plan, string $area = ''): array {
         global $DB;
         $done = [];
         $results = [];
@@ -94,7 +95,7 @@ class plan {
             $transaction = null;
             try {
                 $args = self::resolve($args, $done);
-                $tool = registry::get($chat, $name);
+                $tool = registry::get($chat, $name, $area);
                 if (!$tool->is_write()) {
                     throw new moodle_exception('readonlyhere', 'local_fredkicommander', '', s($name));
                 }
@@ -103,7 +104,9 @@ class plan {
                     $transaction = $DB->start_delegated_transaction();
                 }
                 $out = $tool->run($clean);
-                $item['logid'] = logger::add($chat, $name, $clean, (string)$out['summary'], $out['undo'] ?? null);
+                // A tool may keep secrets (e.g. an API key) out of the change log.
+                $logsummary = (string)($out['logsummary'] ?? $out['summary']);
+                $item['logid'] = logger::add($chat, $name, $clean, $logsummary, $out['undo'] ?? null);
                 if ($transaction) {
                     $transaction->allow_commit();
                 }

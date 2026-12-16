@@ -58,7 +58,8 @@ class list_courses extends base {
      * @return string[]
      */
     public function scopes(): array {
-        return [self::SCOPE_SYSTEM];
+        // Also in the FredKI® chat, e.g. to name a knowledge base after a course.
+        return [self::SCOPE_SYSTEM, self::SCOPE_FREDKI];
     }
 
     /**

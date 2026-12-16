@@ -74,19 +74,34 @@ class registry {
         tool\add_book_chapters::class,
         tool\add_forum_discussion::class,
         tool\create_event::class,
+        // Transfer course contents into FredKI® with the activity "FredKI® course data".
+        tool\course_data_status::class,
+        tool\course_data_sync::class,
+        // FredKI® chat: knowledge bases and agents in FredKI®.
+        tool\fredki_overview::class,
+        tool\fredki_agent_settings::class,
+        tool\fredki_create_knowledge::class,
+        tool\fredki_create_agent::class,
+        tool\fredki_link_knowledge::class,
+        tool\fredki_unlink_knowledge::class,
+        tool\fredki_update_agent::class,
+        tool\fredki_create_api_key::class,
+        tool\fredki_api_access::class,
+        tool\fredki_course_data::class,
     ];
 
     /**
      * Tools the current user may use in this chat.
      *
      * @param context $chat
+     * @param string $area '' for Moodle, 'fredki' for the FredKI® chat
      * @return base[] name => tool
      */
-    public static function available(context $chat): array {
+    public static function available(context $chat, string $area = ''): array {
         $tools = [];
         foreach (self::TOOLS as $class) {
             /** @var base $tool */
-            $tool = new $class($chat);
+            $tool = new $class($chat, $area);
             if (in_array($tool->chat_scope(), $tool->scopes(), true) && $tool->available()) {
                 $tools[$tool->name()] = $tool;
             }
@@ -99,10 +114,11 @@ class registry {
      *
      * @param context $chat
      * @param string $name
+     * @param string $area '' for Moodle, 'fredki' for the FredKI® chat
      * @return base
      */
-    public static function get(context $chat, string $name): base {
-        $tools = self::available($chat);
+    public static function get(context $chat, string $name, string $area = ''): base {
+        $tools = self::available($chat, $area);
         if (!isset($tools[$name])) {
             throw new moodle_exception('toolnotavailable', 'local_fredkicommander', '', s($name));
         }
@@ -118,7 +134,8 @@ class registry {
      */
     public static function instance(context $chat, string $name): base {
         foreach (self::TOOLS as $class) {
-            $tool = new $class($chat);
+            // FredKI® tools work in the FredKI® area; all tools check the rights again when they revert.
+            $tool = new $class($chat, strpos($name, 'fredki_') === 0 ? base::SCOPE_FREDKI : '');
             if ($tool->name() === $name) {
                 return $tool;
             }

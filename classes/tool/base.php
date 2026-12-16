@@ -42,17 +42,24 @@ abstract class base {
     const SCOPE_SYSTEM = 'system';
     /** Tool is offered in the course chat. */
     const SCOPE_COURSE = 'course';
+    /** Tool is offered in the FredKI® chat (knowledge bases and agents of FredKI®). */
+    const SCOPE_FREDKI = 'fredki';
 
     /** @var context Context of the chat (system or course). */
     protected context $chat;
+
+    /** @var string Area of the chat: '' (Moodle) or 'fredki'. */
+    protected string $area = '';
 
     /**
      * Constructor.
      *
      * @param context $chat context of the chat
+     * @param string $area '' for Moodle, 'fredki' for the FredKI® chat (only in the system context)
      */
-    public function __construct(context $chat) {
+    public function __construct(context $chat, string $area = '') {
         $this->chat = $chat;
+        $this->area = ($area === self::SCOPE_FREDKI && $chat->contextlevel == CONTEXT_SYSTEM) ? self::SCOPE_FREDKI : '';
     }
 
     /**
@@ -150,6 +157,9 @@ abstract class base {
      * @return string
      */
     public function chat_scope(): string {
+        if ($this->area === self::SCOPE_FREDKI) {
+            return self::SCOPE_FREDKI;
+        }
         return $this->in_course() ? self::SCOPE_COURSE : self::SCOPE_SYSTEM;
     }
 

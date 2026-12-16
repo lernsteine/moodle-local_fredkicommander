@@ -46,6 +46,8 @@ class chat extends external_api {
             'history' => new external_value(PARAM_RAW, 'JSON list of earlier messages', VALUE_DEFAULT, '[]'),
             'document' => new external_value(PARAM_RAW, 'text of an attached document', VALUE_DEFAULT, ''),
             'documentname' => new external_value(PARAM_FILE, 'name of the attached document', VALUE_DEFAULT, ''),
+            'area' => new external_value(PARAM_ALPHA, 'empty for Moodle, "fredki" for the FredKI® chat', VALUE_DEFAULT, ''),
+            'origincontextid' => new external_value(PARAM_INT, 'context where the chat window was opened', VALUE_DEFAULT, 0),
         ]);
     }
 
@@ -57,6 +59,8 @@ class chat extends external_api {
      * @param string $history
      * @param string $document
      * @param string $documentname
+     * @param string $area
+     * @param int $origincontextid
      * @return array
      */
     public static function execute(
@@ -64,7 +68,9 @@ class chat extends external_api {
         string $message,
         string $history = '[]',
         string $document = '',
-        string $documentname = ''
+        string $documentname = '',
+        string $area = '',
+        int $origincontextid = 0
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'contextid' => $contextid,
@@ -72,10 +78,12 @@ class chat extends external_api {
             'history' => $history,
             'document' => $document,
             'documentname' => $documentname,
+            'area' => $area,
+            'origincontextid' => $origincontextid,
         ]);
         $context = \context::instance_by_id($params['contextid']);
         self::validate_context($context);
-        $context = chat_context::get($params['contextid']);
+        $context = chat_context::get($params['contextid'], $params['area']);
 
         $message = \core_text::substr(trim(clean_param($params['message'], PARAM_NOTAGS)), 0, 4000);
         if ($message === '') {
@@ -86,9 +94,16 @@ class chat extends external_api {
 
         try {
             $document = clean_param($params['document'], PARAM_NOTAGS);
-            $answer = (new agent($context))->ask($message, $history, $document, $params['documentname']);
+            $agent = new agent($context, $params['area']);
+            if ($params['origincontextid']) {
+                $agent->set_origin($params['origincontextid']);
+            }
+            $answer = $agent->ask($message, $history, $document, $params['documentname']);
         } catch (\moodle_exception $e) {
-            if (!in_array($e->errorcode, ['agenterror', 'agenthtml', 'agentservererror', 'notconfigured'], true)) {
+            if (
+                !in_array($e->errorcode, ['agenterror', 'agenthtml', 'agentservererror', 'notconfigured',
+                    'agentapikeyoff', 'fredkierror', 'fredkihtml', 'fredkiloginfailed', 'fredkifoldermissing'], true)
+            ) {
                 throw $e;
             }
             // Connection problems are shown as a readable answer in the chat.
@@ -100,7 +115,7 @@ class chat extends external_api {
         $executed = false;
         $allok = $answer['steps'] && !in_array(false, array_column($answer['steps'], 'ok'), true);
         if ($allok && get_config('local_fredkicommander', 'autoexecute')) {
-            $results = plan::execute($context, $answer['plan']);
+            $results = plan::execute($context, $answer['plan'], $params['area']);
             $executed = true;
         }
         // For admins: show what the agent really sent when the answer could not be used.

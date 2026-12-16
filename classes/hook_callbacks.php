@@ -68,6 +68,12 @@ class hook_callbacks {
                     get_string('quicklinksite', 'local_fredkicommander'), get_string('scopetabsite', 'local_fredkicommander'),
                     \context_system::instance()->id];
             }
+            if (!$scopes && chat_context::fredki_available()) {
+                // Only the FredKI® chat (knowledge bases and agents).
+                $scopes['fredki'] = [new \moodle_url('/local/fredkicommander/index.php', ['area' => 'fredki']),
+                    get_string('quicklinksite', 'local_fredkicommander'), get_string('scopetabfredki', 'local_fredkicommander'),
+                    \context_system::instance()->id];
+            }
         } catch (\Throwable $e) {
             return;
         }

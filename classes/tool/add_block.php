@@ -31,8 +31,9 @@ class add_block extends base {
      * @return string
      */
     public function description(): string {
-        return 'Add a block to the course page, e.g. "calendar_upcoming", "activity_modules", "html", "fredkitheagent". ' .
-            'Give the block name without the "block_" prefix.';
+        return 'Add a block to the course page, e.g. "calendar_upcoming", "activity_modules", "html", "fredkitheagent", ' .
+            '"fredkiflexagent". Give the technical name or the name shown in Moodle (e.g. "Flex Agent"); Moodle finds ' .
+            'the installed block.';
     }
 
     /**
@@ -42,7 +43,7 @@ class add_block extends base {
     public function params(): array {
         return [
             'courseid' => [PARAM_INT, true, 'course id'],
-            'block' => [PARAM_PLUGIN, true, 'block name without "block_"'],
+            'block' => [PARAM_TEXT, true, 'block name (technical or as shown in Moodle)'],
             'region' => [PARAM_ALPHANUMEXT, false, 'block region, default "side-pre"'],
         ];
     }
@@ -64,7 +65,7 @@ class add_block extends base {
     protected function check(array $args): array {
         global $CFG, $DB;
         require_once($CFG->libdir . '/blocklib.php');
-        $name = preg_replace('/^block_/', '', $args['block']);
+        $name = $this->resolve($args['block']);
         $course = $this->get_course($args['courseid']);
         $context = \context_course::instance($course->id);
         require_capability('moodle/site:manageblocks', $context);
@@ -85,6 +86,45 @@ class add_block extends base {
             throw new moodle_exception('blockexists', 'local_fredkicommander', '', $name);
         }
         return [$course, $page, $name];
+    }
+
+    /**
+     * Finds the installed block meant by a name: technical name ("fredkiflexagent", "block_html") or the name
+     * shown in Moodle ("FredKI® Flex Agent"), also shortened ("FlexAgent", "Flex Agent").
+     *
+     * @param string $wanted
+     * @return string technical name without "block_"
+     */
+    protected function resolve(string $wanted): string {
+        global $DB;
+        $norm = fn(string $text) => preg_replace('/[^a-z0-9]/', '', \core_text::strtolower(
+            preg_replace('/^block_/i', '', trim($text))
+        ));
+        $key = $norm($wanted);
+        $names = $DB->get_fieldset_select('block', 'name', 'visible = 1');
+        $exact = [];
+        $partial = [];
+        foreach ($names as $name) {
+            $keys = [$norm($name), $norm($this->blockname($name))];
+            if (in_array($key, $keys, true)) {
+                $exact[] = $name;
+            } else if (\core_text::strlen($key) >= 4) {
+                foreach ($keys as $candidate) {
+                    if ($candidate !== '' && (strpos($candidate, $key) !== false || strpos($key, $candidate) !== false)) {
+                        $partial[] = $name;
+                        break;
+                    }
+                }
+            }
+        }
+        $found = $exact ?: array_values(array_unique($partial));
+        if (count($found) === 1) {
+            return $found[0];
+        }
+        // Not found or not clear: name the candidates, so FredKI® can choose.
+        $list = array_map(fn($n) => $n . ' (' . $this->blockname($n) . ')', $found ?: $names);
+        throw new moodle_exception('blocknotfound', 'local_fredkicommander', '', (object)[
+            'block' => s($wanted), 'list' => implode(', ', array_slice($list, 0, 40))]);
     }
 
     /**

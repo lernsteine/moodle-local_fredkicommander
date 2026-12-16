@@ -110,6 +110,7 @@ const call = (methodname, args) => Promise.resolve(Ajax.call([{methodname, args}
  *
  * @param {Object} config
  * @param {Number} config.contextid context where the chat was opened
+ * @param {String} config.area '' for Moodle, 'fredki' for the FredKI® chat (knowledge bases and agents)
  * @param {Number} config.userid
  */
 export const init = async(config) => {
@@ -123,6 +124,7 @@ export const init = async(config) => {
     });
 
     const homecontextid = config.contextid;
+    config.area = config.area || '';
     const shell = root.querySelector('.fka-shell');
     const messages = root.querySelector('[data-region="messages"]');
     const form = root.querySelector('[data-region="form"]');
@@ -209,7 +211,7 @@ export const init = async(config) => {
         if (!entries.length) {
             return Promise.resolve();
         }
-        const data = JSON.stringify({entries, history, contextid: config.contextid,
+        const data = JSON.stringify({entries, history, contextid: config.contextid, area: config.area,
             document: doc ? {name: doc.name, text: doc.text, info: doc.info, announced: doc.announced} : null});
         return call('local_fredkicommander_history', {action: 'save', contextid: homecontextid, id: conversationid, data})
             .then((response) => {
@@ -320,7 +322,8 @@ export const init = async(config) => {
     const execute = (card, entry) => {
         const actions = card.querySelector('.fka-actions');
         actions.replaceChildren(el('span', 'fka-status', S.executing));
-        call('local_fredkicommander_execute', {contextid: config.contextid, plan: entry.plan})
+        call('local_fredkicommander_execute', {contextid: entry.contextid || config.contextid, plan: entry.plan,
+            area: entry.contextid ? (entry.area || '') : config.area})
             .then((response) => {
                 actions.remove();
                 entry.state = 'done';
@@ -784,7 +787,8 @@ export const init = async(config) => {
             remember('user', text);
         }
         let pending = [];
-        const args = {contextid: config.contextid, message: text, history: previous};
+        const args = {contextid: config.contextid, message: text, history: previous, area: config.area,
+            origincontextid: homecontextid};
         if (doc) {
             args.document = doc.text;
             args.documentname = doc.name;
@@ -810,7 +814,8 @@ export const init = async(config) => {
                         S.stepfailed + ' ' + r.error).join('\n'));
                 } else if (response.steps.length) {
                     const steps = response.steps.map((step) => ({preview: step.preview, ok: step.ok, error: step.error}));
-                    add({t: 'plan', steps, plan: response.plan, state: 'open'});
+                    // The plan belongs to the area it was made in, even if the user switches before confirming.
+                    add({t: 'plan', steps, plan: response.plan, state: 'open', contextid: args.contextid, area: args.area});
                 }
                 save();
                 return response;
@@ -908,21 +913,29 @@ export const init = async(config) => {
 
     // Scope switch (course / website) ----------------------------------------------------------------------------
 
-    const markScope = (contextid) => {
+    const markScope = (contextid, area) => {
         root.querySelectorAll('[data-action="scope"]').forEach((tab) => {
-            const active = parseInt(tab.dataset.contextid, 10) === contextid;
+            const active = parseInt(tab.dataset.contextid, 10) === contextid && (tab.dataset.area || '') === (area || '');
             tab.classList.toggle('active', active);
             tab.setAttribute('aria-pressed', active ? 'true' : 'false');
+            // The text in the middle of an empty chat says what can be set up in this area.
+            const introtext = root.querySelector('[data-region="introtext"]');
+            if (active && introtext && tab.dataset.intro) {
+                introtext.textContent = tab.dataset.intro;
+                introtext.innerHTML = introtext.innerHTML.replace(/®/g, '<sup>®</sup>');
+            }
         });
     };
 
-    const switchScope = (contextid, label) => {
+    const switchScope = (contextid, label, area) => {
         contextid = parseInt(contextid, 10);
-        if (!contextid || contextid === config.contextid) {
+        area = area || '';
+        if (!contextid || (contextid === config.contextid && area === config.area)) {
             return;
         }
         config.contextid = contextid;
-        markScope(contextid);
+        config.area = area;
+        markScope(contextid, area);
         if (entries.length) {
             add({t: 'divider', text: S.scopeswitched + ' ' + (label || '')});
         }
@@ -930,7 +943,7 @@ export const init = async(config) => {
     };
 
     root.querySelectorAll('[data-action="scope"]').forEach((tab) => {
-        tab.addEventListener('click', () => switchScope(tab.dataset.contextid, tab.dataset.label));
+        tab.addEventListener('click', () => switchScope(tab.dataset.contextid, tab.dataset.label, tab.dataset.area));
     });
 
     // History (Chronik) ------------------------------------------------------------------------------------------
@@ -980,9 +993,12 @@ export const init = async(config) => {
                     }
                 });
                 const scope = parseInt(data.contextid, 10);
-                if (scope && root.querySelector('[data-action="scope"][data-contextid="' + scope + '"]')) {
+                const area = data.area || '';
+                if (scope && root.querySelector('[data-action="scope"][data-contextid="' + scope + '"][data-area="' +
+                        area + '"]')) {
                     config.contextid = scope;
-                    markScope(scope);
+                    config.area = area;
+                    markScope(scope, area);
                 }
                 writeState();
                 updateNewChat();

@@ -137,6 +137,87 @@ if ($hassiteconfig) {
         PARAM_INT
     ));
 
+    // FredKI® chat: knowledge bases and agents in FredKI® through the service account of this site.
+    $settings->add(new admin_setting_heading(
+        'local_fredkicommander/fredkiheading',
+        get_string('fredkiheading', 'local_fredkicommander'),
+        get_string('fredkiheading_desc', 'local_fredkicommander')
+    ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/fredkiurl',
+        get_string('fredkiurl', 'local_fredkicommander'),
+        get_string('fredkiurl_desc', 'local_fredkicommander'),
+        '',
+        PARAM_URL
+    ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/fredkiuser',
+        get_string('fredkiuser', 'local_fredkicommander'),
+        get_string('fredkiuser_desc', 'local_fredkicommander'),
+        '',
+        PARAM_RAW_TRIMMED
+    ));
+    $settings->add(new admin_setting_configpasswordunmask(
+        'local_fredkicommander/fredkipassword',
+        get_string('fredkipassword', 'local_fredkicommander'),
+        get_string('fredkipassword_desc', 'local_fredkicommander'),
+        ''
+    ));
+    // Check the connection, then choose area and models from the lists FredKI® provides.
+    $settings->add(new \local_fredkicommander\admin\setting_fredkicheck(
+        'local_fredkicommander/fredkicheck',
+        get_string('fredkicheck', 'local_fredkicommander'),
+        get_string('fredkicheck_desc', 'local_fredkicommander')
+    ));
+    $settings->add(new \local_fredkicommander\admin\setting_fredkichoice(
+        'local_fredkicommander/fredkifolder',
+        get_string('fredkifolder', 'local_fredkicommander'),
+        get_string('fredkifolder_desc', 'local_fredkicommander'),
+        'folder',
+        get_string('fredkichoicewhole', 'local_fredkicommander')
+    ));
+    $settings->add(new \local_fredkicommander\admin\setting_fredkichoice(
+        'local_fredkicommander/fredkiembedding',
+        get_string('fredkiembedding', 'local_fredkicommander'),
+        get_string('fredkiembedding_desc', 'local_fredkicommander'),
+        'embedding',
+        get_string('fredkichoicefirst', 'local_fredkicommander')
+    ));
+    $settings->add(new \local_fredkicommander\admin\setting_fredkichoice(
+        'local_fredkicommander/fredkillm',
+        get_string('fredkillm', 'local_fredkicommander'),
+        get_string('fredkillm_desc', 'local_fredkicommander'),
+        'llm',
+        get_string('fredkichoicefirst', 'local_fredkicommander')
+    ));
+    $settings->add(new admin_setting_configcheckbox(
+        'local_fredkicommander/fredkipublish',
+        get_string('fredkipublish', 'local_fredkicommander'),
+        get_string('fredkipublish_desc', 'local_fredkicommander'),
+        1
+    ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/fredkiworkspace',
+        get_string('fredkiworkspace', 'local_fredkicommander'),
+        get_string('fredkiworkspace_desc', 'local_fredkicommander'),
+        'default',
+        PARAM_ALPHANUMEXT
+    ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/fredkiadminpath',
+        get_string('fredkiadminpath', 'local_fredkicommander'),
+        get_string('fredkiadminpath_desc', 'local_fredkicommander'),
+        '/admin',
+        PARAM_PATH
+    ));
+    $settings->add(new admin_setting_configtext(
+        'local_fredkicommander/fredkichatpath',
+        get_string('fredkichatpath', 'local_fredkicommander'),
+        get_string('fredkichatpath_desc', 'local_fredkicommander'),
+        '/chat',
+        PARAM_PATH
+    ));
+
     $settings->add(new admin_setting_heading(
         'local_fredkicommander/behaviour',
         get_string('behaviour', 'local_fredkicommander'),

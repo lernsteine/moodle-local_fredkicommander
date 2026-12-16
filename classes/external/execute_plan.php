@@ -44,6 +44,7 @@ class execute_plan extends external_api {
         return new external_function_parameters([
             'contextid' => new external_value(PARAM_INT, 'chat context'),
             'plan' => new external_value(PARAM_RAW, 'JSON plan'),
+            'area' => new external_value(PARAM_ALPHA, 'empty for Moodle, "fredki" for the FredKI® chat', VALUE_DEFAULT, ''),
         ]);
     }
 
@@ -52,18 +53,22 @@ class execute_plan extends external_api {
      *
      * @param int $contextid
      * @param string $plan
+     * @param string $area
      * @return array
      */
-    public static function execute(int $contextid, string $plan): array {
-        $params = self::validate_parameters(self::execute_parameters(), ['contextid' => $contextid, 'plan' => $plan]);
+    public static function execute(int $contextid, string $plan, string $area = ''): array {
+        $params = self::validate_parameters(
+            self::execute_parameters(),
+            ['contextid' => $contextid, 'plan' => $plan, 'area' => $area]
+        );
         $context = \context::instance_by_id($params['contextid']);
         self::validate_context($context);
-        $context = chat_context::get($params['contextid']);
+        $context = chat_context::get($params['contextid'], $params['area']);
         $steps = json_decode($params['plan'], true);
         if (!is_array($steps) || !$steps) {
             throw new \invalid_parameter_exception('empty plan');
         }
-        return ['results' => plan::execute($context, $steps)];
+        return ['results' => plan::execute($context, $steps, $params['area'])];
     }
 
     /**
